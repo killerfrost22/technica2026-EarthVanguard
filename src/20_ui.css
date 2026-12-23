@@ -158,12 +158,24 @@
   box-shadow: inset 0 calc(0.3 * var(--u)) 0 rgba(255, 255, 255, 0.18);
   color: var(--sl-text);
 }
+/* a little more room above SKILL than the stack's gap, so a thumb going for SKILL doesn't pause */
+.sl-touch .sl-touch-btn--pause { margin-bottom: calc(2 * var(--u)); }
 .sl-touch-btn__bars {
   display: block;
   box-sizing: border-box;
   width: max(14px, calc(3.4 * var(--u)));
   height: max(16px, calc(3.8 * var(--u)));
   border-inline: max(5px, calc(1.2 * var(--u))) solid currentColor;
+}
+/* while the pause menu is up the button resumes: a play triangle, nudged right to sit visually centred */
+.sl-touch-btn--pause.is-resume .sl-touch-btn__bars {
+  width: 0;
+  height: 0;
+  border-inline: max(15px, calc(3.6 * var(--u))) solid transparent;
+  border-inline-end-width: 0;
+  border-inline-start-color: currentColor;
+  border-block: max(9px, calc(2.2 * var(--u))) solid transparent;
+  margin-inline-start: max(4px, calc(1 * var(--u)));
 }
 /* the Pause button Puff's Ocean puts over its own game: top center, in the sky above the water */
 .sl-touch-pause { position: absolute; top: calc(3 * var(--u)); left: 50%; translate: -50% 0; z-index: 2; }

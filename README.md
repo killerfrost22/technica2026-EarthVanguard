@@ -57,8 +57,8 @@ Firing is automatic. Hold Fire to keep shooting when auto-fire is off.
 | Pause | Esc or P | Esc or P | Esc or P | Start |
 
 On touch screens, drag anywhere to move. The jet follows your finger's motion, so your thumb never covers it.
-The Pause button (two bars, above SKILL and BOMB) pauses the mission. Echo shows it at the top left under the
-keycard, Puff's Ocean at the top centre.
+The Pause button (two bars, above SKILL and BOMB) pauses the mission and turns into a Resume button while paused.
+Echo shows it at the top left under the keycard, Puff's Ocean at the top centre.
 
 **Landscape or portrait.** On a wide screen (a laptop, or a phone turned sideways) the game plays as a side-scroller:
 your jet flies right and enemies come from the right, and the arrow keys and stick follow the screen. On a tall

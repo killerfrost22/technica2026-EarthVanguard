@@ -162,8 +162,14 @@ const CONTROLS = [
     const r = await touchPause('.sl-touch-btn--pause');
     if (typeof r === 'string') return r;
     if (!(await waitFor('SL.game.paused && SL.ui.current === "pause"'))) return 'tapping Pause did not pause the mission';
+    // while paused the same button resumes, and its name says so
+    const name = await b.eval('document.querySelector(".sl-touch .sl-touch-btn--pause").getAttribute("aria-label")');
+    if (name !== 'Resume') return 'while paused the button is named "' + name + '", not "Resume"';
     await tap(r.x, r.y);
-    return (await waitFor('!SL.game.paused && !SL.ui.current')) ? '' : 'tapping Pause again did not resume';
+    if (!(await waitFor('!SL.game.paused && !SL.ui.current'))) return 'tapping Pause again did not resume';
+    // a click with no pointer (screen readers, Voice Control) pauses too
+    await b.eval('document.querySelector(".sl-touch .sl-touch-btn--pause").click()');
+    return (await waitFor('SL.game.paused && SL.ui.current === "pause"')) ? '' : 'an assistive click (element.click()) did not pause';
   }],
   ['touch pause: Echo', 'screen=echo&echo=play&sector=0&mute=1', async () => {
     const r = await touchPause('.sl-echo .sl-touch-pause');
@@ -246,6 +252,19 @@ const CONTROLS = [
     await someFrames();
     const after = await bombs();
     return after === before ? '' : 'resuming with Enter dropped player 2\'s bomb (bombs ' + before + ' -> ' + after + ')';
+  }],
+  // In the fly-out after the boss the jets fly themselves: the touch buttons go away (Pause would do nothing there).
+  ['touch: buttons during the fly-out', 'mission=test&mute=1&seed=7&god=1&autopilot=1&hold=1', async () => {
+    await tap(W / 2, H * 0.6);
+    await someFrames();
+    if ((await missionTouchButtons()) === '[]') return 'the touch buttons never showed in play';
+    for (let t = 0; t < 600 && !(await b.eval('!!SL.game.outro')); t += 0.5) await b.eval('SL.debug.sim(0.5)');
+    if (!(await b.eval('!!SL.game.outro'))) return 'the mission never reached its fly-out';
+    await b.eval('SL.debug.hold = false');
+    await tap(W / 2, H * 0.6);
+    await someFrames();
+    const shown = await missionTouchButtons();
+    return shown === '[]' ? '' : 'touch buttons ' + shown + ' are on screen during the fly-out';
   }],
   // Puff's memory (Mission 1's black hole) pauses the mission for the story and runs Puff's Ocean over it with its own
   // Pause; the mission's PAUSE / SKILL / BOMB must stay hidden there, or a tap on them pauses or bombs underneath.

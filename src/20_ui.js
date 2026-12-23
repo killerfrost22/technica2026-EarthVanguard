@@ -56,7 +56,7 @@
   }
 
   let uiEl = null, cur = null, toastEl = null, toastTimer = 0;
-  let touchEl = null, bombBtn = null;
+  let touchEl = null, bombBtn = null, pauseBtn = null;
 
   const UI = SL.ui = {
     current: null,
@@ -103,6 +103,14 @@
       // not during a story scene (Puff's memory runs its own screen and Pause over the paused mission) or the fly-out
       if (SL.game.state === 'mission' && SL.input.lastDevice === 'touch' && touchEl && touchEl.hidden && !SL.game.outro &&
         SL.game.pauseReason !== 'story') HUD.touchButtons(true);
+      if (pauseBtn) {
+        // while the pause menu is up the same button resumes, so it says so
+        const resume = SL.game.paused && (SL.game.pauseReason === 'pause' || SL.game.pauseReason === 'blur');
+        if (pauseBtn.classList.contains('is-resume') !== resume) {
+          pauseBtn.classList.toggle('is-resume', resume);
+          pauseBtn.setAttribute('aria-label', resume ? 'Resume' : 'Pause');
+        }
+      }
       if (bombBtn) {
         const p = SL.world.players[0];
         const n = p && !p.display ? p.bombs : 0;
@@ -506,6 +514,8 @@
     b.setAttribute('aria-label', label);
     b.append(...(content.length ? content : [el('b', '', label), el('span', '', '')]));
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); SL.input.press(0, act); b.classList.add('is-down'); });
+    // a click with no pointer (detail 0) comes from a screen reader, Voice Control or switch access
+    b.addEventListener('click', (e) => { if (e.detail === 0) SL.input.press(0, act); });
     b.addEventListener('mousedown', (e) => e.preventDefault());
     const up = () => b.classList.remove('is-down');
     b.addEventListener('pointerup', up);
@@ -518,8 +528,9 @@
     touchEl = el('div', 'sl-touch');
     touchEl.hidden = true;
     bombBtn = touchButton('BOMB', 'bomb');
+    pauseBtn = UI.pauseButton();
     // phones have no Escape key: Pause sits above the other two, out of the way of the thumb on BOMB
-    touchEl.append(UI.pauseButton(), touchButton('SKILL', 'skill'), bombBtn);
+    touchEl.append(pauseBtn, touchButton('SKILL', 'skill'), bombBtn);
     uiEl.appendChild(touchEl);
   }
 
@@ -533,6 +544,8 @@
     SL.bus.on('bossWarning', (e) => HUD.banner('WARNING', { sub: (e && e.name ? e.name + ' approaching' : 'Massive contact'), color: '#ff5c8a', duration: 2.6 }));
     SL.bus.on('hazardWarning', (e) => HUD.banner((e && e.text) || 'HAZARD', { sub: 'Hazard ahead', color: '#ffb53f', duration: 2.2 }));
     SL.bus.on('missionStart', () => { banners.length = 0; banner = null; boss.shown = 0; boss.hp = 1; });
+    // the jets fly out on their own: nothing to pause, bomb or trigger until the results
+    SL.bus.on('missionOutro', () => HUD.touchButtons(false));
     applyTextScale();
     SL.bus.on('settingsChanged', (e) => { if (e && e.key === 'textScale') applyTextScale(); });
     SL.bus.on('missionEnd', () => { banners.length = 0; banner = null; });
