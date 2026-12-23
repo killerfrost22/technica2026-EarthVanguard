@@ -7,7 +7,8 @@
 // (<mission>_<mode>_10s, _60s, _boss, _results). Prints a table; exits 1 when anything failed.
 // The in-page suite (?test=smoke, window.__TEST__) runs first unless --no-suite. Then the controls checks (unless
 // --no-controls) drive the real-time game with real key, touch and gamepad input: the touch Pause button in a mission,
-// Echo and Puff's Ocean, gamepad A and co-op Enter on Resume not dropping a bomb, and the page's inline icon.
+// Echo and Puff's Ocean (and Echo's clear of its title and exit), gamepad A and co-op Enter on Resume not dropping a
+// bomb but still bombing in play, the touch buttons gone in the fly-out and Puff's memory, and the page's inline icon.
 //
 // Options: --page dist/earthvanguard.html  --only m1,s2  --modes solo,coop  --chunk 2 (sim seconds per eval)
 //          --max 900 (sim seconds allowed to reach the boss)  --boss-time 240  --no-suite  --no-controls  --no-shots
@@ -148,6 +149,12 @@ async function someFrames(s = 0.25) {
   const t = await b.eval('SL.time.real');
   return waitFor('SL.time.real > ' + (t + s), 15000);
 }
+/** Waits until player i's bomb count drops by one (a bomb went off), then returns the counts after a few frames. */
+async function bombDrop(i, before) {
+  await waitFor(`SL.world.players[${i}].bombs < ${JSON.parse(before)[i]}`, 8000);
+  await someFrames();
+  return bombs();
+}
 /** The mission's own touch buttons that are on screen now (not Echo's or Puff's Pause). */
 const missionTouchButtons = () => b.eval(`JSON.stringify(Array.from(document.querySelectorAll('.sl-touch .sl-touch-btn'))
   .filter((e) => !e.closest('[hidden]') && e.getClientRects().length).map((e) => e.getAttribute('aria-label')))`);
@@ -240,7 +247,11 @@ const CONTROLS = [
     if (!(await padPress(0, '!SL.game.paused'))) return 'A did not resume';
     await someFrames();
     const after = await bombs();
-    return after === before ? '' : 'resuming with A dropped a bomb (bombs ' + before + ' -> ' + after + ')';
+    if (after !== before) return 'resuming with A dropped a bomb (bombs ' + before + ' -> ' + after + ')';
+    // and A in play still drops exactly one bomb
+    await padPress(0, `SL.world.players[0].bombs < ${JSON.parse(after)[0]}`);
+    const fired = await bombDrop(0, after);
+    return JSON.parse(fired)[0] === JSON.parse(after)[0] - 1 ? '' : 'A in play: bombs ' + after + ' -> ' + fired + ' (expected one fewer)';
   }],
   ['keyboard: co-op Enter on Resume', 'mission=m1&mute=1&seed=7&god=1&coop=1', async () => {
     if (!(await flying())) return 'the jets never took control';
@@ -251,7 +262,12 @@ const CONTROLS = [
     if (!(await waitFor('!SL.game.paused'))) return 'Enter did not resume';
     await someFrames();
     const after = await bombs();
-    return after === before ? '' : 'resuming with Enter dropped player 2\'s bomb (bombs ' + before + ' -> ' + after + ')';
+    if (after !== before) return 'resuming with Enter dropped player 2\'s bomb (bombs ' + before + ' -> ' + after + ')';
+    // and Enter in play still drops exactly one of player 2's bombs (and none of player 1's)
+    await b.key('Enter');
+    const fired = await bombDrop(1, after);
+    const [a1, a2] = JSON.parse(after), [f1, f2] = JSON.parse(fired);
+    return f1 === a1 && f2 === a2 - 1 ? '' : 'Enter in play: bombs ' + after + ' -> ' + fired + ' (expected player 2 one fewer)';
   }],
   // In the fly-out after the boss the jets fly themselves: the touch buttons go away (Pause would do nothing there).
   ['touch: buttons during the fly-out', 'mission=test&mute=1&seed=7&god=1&autopilot=1&hold=1', async () => {

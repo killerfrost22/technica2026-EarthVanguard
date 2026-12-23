@@ -534,7 +534,10 @@ the game runs end to end before content lands. Content modules (6.10) replace th
   bounded entity counts, the director reaching the boss, the boss defeated within 240 s of sim time, and
   mission completion, with screenshots at 10 s, 60 s, the boss, and the results screen. It prints a table.
   Before the missions, controls checks drive the real-time game with real input: the touch Pause button in a
-  mission, Echo and Puff's Ocean; gamepad A and co-op Enter on Resume keeping every bomb; the page's inline icon.
+  mission (pause, Resume name, resume, assistive click), Echo and Puff's Ocean; Echo's button clear of the floor
+  title and the exit hatch (320 x 568, Extra-large text); gamepad A and co-op Enter on Resume keeping every bomb and
+  then dropping exactly one in play; the touch buttons gone in the fly-out and during Puff's memory; the page's
+  inline icon.
 
 ### 6.13 Cross-module extensions (adopted from GDD section 22)
 
