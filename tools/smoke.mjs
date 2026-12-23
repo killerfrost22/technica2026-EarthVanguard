@@ -7,7 +7,7 @@
 // (<mission>_<mode>_10s, _60s, _boss, _results). Prints a table; exits 1 when anything failed.
 // The in-page suite (?test=smoke, window.__TEST__) runs first unless --no-suite. Then the controls checks (unless
 // --no-controls) drive the real-time game with real key, touch and gamepad input: the touch Pause button in a mission,
-// Echo and Puff's Ocean, and gamepad A and co-op Enter on Resume not dropping a bomb.
+// Echo and Puff's Ocean, gamepad A and co-op Enter on Resume not dropping a bomb, and the page's inline icon.
 //
 // Options: --page dist/earthvanguard.html  --only m1,s2  --modes solo,coop  --chunk 2 (sim seconds per eval)
 //          --max 900 (sim seconds allowed to reach the boss)  --boss-time 240  --no-suite  --no-controls  --no-shots
@@ -142,6 +142,11 @@ async function padPress(i) {
 const bombs = () => b.eval('JSON.stringify(SL.world.players.map((p) => p.bombs))');
 
 const CONTROLS = [
+  ['page icon', 'mute=1', async () => {
+    const href = await b.eval('(document.querySelector(\'link[rel~="icon"]\') || {}).href || ""');
+    // an icon inside the page: otherwise every visit to earthvanguard.us/play/ asks for a /favicon.ico that is not there
+    return href.startsWith('data:image/') ? '' : 'no inline icon (href "' + href.slice(0, 40) + '")';
+  }],
   ['touch pause: mission', 'mission=m1&mute=1&seed=7&god=1', async () => {
     const r = await touchPause('.sl-touch-btn--pause');
     if (typeof r === 'string') return r;
