@@ -95,7 +95,7 @@ if (!flag('no-suite')) {
 }
 
 // ---------------------------------------------------------------- controls (real input, real-time loop)
-async function waitFor(expr, ms = 3000) {
+async function waitFor(expr, ms = 5000) {
   for (let i = 0; i < ms / 50; i++) {
     try { if (await b.eval(expr)) return true; } catch {}
     await sleep(50);
@@ -120,7 +120,7 @@ async function tap(x, y) {
 async function touchPause(sel) {
   await tap(W / 2, H * 0.6);
   let r = null;
-  for (let i = 0; i < 40 && !r; i++) { r = await visibleRect(sel); if (!r) await sleep(50); }
+  for (let i = 0; i < 100 && !r; i++) { r = await visibleRect(sel); if (!r) await sleep(50); }
   if (!r) return 'Pause button never showed after a tap';
   if (r.w < 44 || r.h < 44) return 'Pause button is ' + Math.round(r.w) + 'x' + Math.round(r.h) + ' px (under 44)';
   await tap(r.x, r.y);
@@ -133,13 +133,21 @@ const PAD_JS = `(() => {
   navigator.getGamepads = () => [pad, null, null, null];
   window.__padSet = (i, on) => { pad.buttons[i] = { pressed: on, value: on ? 1 : 0 }; };
 })()`;
-async function padPress(i) {
+/** Holds pad button i until expr is true (pads are sampled once a frame, and SwiftShader frames can be slow). */
+async function padPress(i, expr) {
   await b.eval(`__padSet(${i}, true)`);
-  await sleep(120);
+  const ok = await waitFor(expr, 8000);
   await b.eval(`__padSet(${i}, false)`);
-  await sleep(120);
+  return ok;
 }
 const bombs = () => b.eval('JSON.stringify(SL.world.players.map((p) => p.bombs))');
+// a bomb only goes off once the jets are flying (not during the launch), so the checks wait for that first
+const flying = () => waitFor('SL.world.players.length && SL.world.players.every((p) => p.control && !p.outro && p.alive)', 15000);
+/** Lets the game run at least 8 frames (game time per frame is capped at 1/30 s). */
+async function someFrames() {
+  const t = await b.eval('SL.time.real');
+  return waitFor('SL.time.real > ' + (t + 0.25), 15000);
+}
 
 const CONTROLS = [
   ['page icon', 'mute=1', async () => {
@@ -166,22 +174,22 @@ const CONTROLS = [
   }],
   ['gamepad: A on Resume', 'mission=m1&mute=1&seed=7&god=1', async () => {
     await b.eval(PAD_JS);
+    if (!(await flying())) return 'the jet never took control';
     const before = await bombs();
-    await padPress(9); // Start
-    if (!(await waitFor('SL.game.paused && document.activeElement && document.activeElement.textContent === "Resume"'))) return 'Start did not open the pause menu on Resume';
-    await padPress(0); // A
-    if (!(await waitFor('!SL.game.paused'))) return 'A did not resume';
-    await sleep(200);
+    if (!(await padPress(9, 'SL.game.paused && document.activeElement && document.activeElement.textContent === "Resume"'))) return 'Start did not open the pause menu on Resume';
+    if (!(await padPress(0, '!SL.game.paused'))) return 'A did not resume';
+    await someFrames();
     const after = await bombs();
     return after === before ? '' : 'resuming with A dropped a bomb (bombs ' + before + ' -> ' + after + ')';
   }],
   ['keyboard: co-op Enter on Resume', 'mission=m1&mute=1&seed=7&god=1&coop=1', async () => {
+    if (!(await flying())) return 'the jets never took control';
     const before = await bombs();
     await b.key('Escape');
     if (!(await waitFor('SL.game.paused && document.activeElement && document.activeElement.textContent === "Resume"'))) return 'Escape did not open the pause menu on Resume';
     await b.key('Enter');
     if (!(await waitFor('!SL.game.paused'))) return 'Enter did not resume';
-    await sleep(200);
+    await someFrames();
     const after = await bombs();
     return after === before ? '' : 'resuming with Enter dropped player 2\'s bomb (bombs ' + before + ' -> ' + after + ')';
   }],
