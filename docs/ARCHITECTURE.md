@@ -114,7 +114,8 @@ Rules:
   Screenshots are PNG files: open them with the Read tool and look at them.
 - Smoke: `python3 tools/build.py --no-publish && node tools/smoke.mjs` (or `bash tools/smoke.sh` under WSL,
   which builds first) runs every mission with autopilot + god mode + fast-forward and checks errors,
-  entity-count sanity, boss defeat, and mission completion. Screenshots go to `shots/smoke/` (git-ignored;
+  entity-count sanity, boss defeat, and mission completion, plus real key and gamepad checks of the
+  pause menu (6.12). Screenshots go to `shots/smoke/` (git-ignored;
   `--no-shots` skips them). Pull requests run it in CI (`.github/workflows/smoke.yml`). Outside Windows set
   `CHROME=/path/to/chrome`.
 - The bar is zero console errors and zero exceptions in every test.
@@ -254,6 +255,8 @@ the game runs end to end before content lands. Content modules (6.10) replace th
   - Touch (P1): drag anywhere on the playfield (except buttons) to move the jet by the finger's delta ×
     touchSensitivity (relative, like Lightning Fighter). Auto-fire is forced on. BOMB and SKILL buttons
     are DOM elements owned by ui that call `SL.input.press(0, …)`.
+  - Enter or Space that activates a focused button is a menu press only: it never becomes a player edge (co-op
+    P2's Enter bomb). A gamepad A that clicks a menu button is not also a bomb.
   - Mouse: hold the left button and drag (same as touch). Right-click is bomb (context menu suppressed on
     the game area only).
 - Window blur or hidden tab → `SL.game.pause('blur')` during missions. Arrow keys and Space call
@@ -524,6 +527,8 @@ the game runs end to end before content lands. Content modules (6.10) replace th
   `autopilot=2&god=1&mute=1&seed=7` (solo and co-op), simulated in chunks. It asserts no exceptions,
   bounded entity counts, the director reaching the boss, the boss defeated within 240 s of sim time, and
   mission completion, with screenshots at 10 s, 60 s, the boss, and the results screen. It prints a table.
+  Before the missions, controls checks drive the real-time game with real input: gamepad A and co-op Enter on
+  Resume keeping every bomb.
 
 ### 6.13 Cross-module extensions (adopted from GDD section 22)
 

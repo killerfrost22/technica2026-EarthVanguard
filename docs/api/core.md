@@ -103,6 +103,7 @@ running with only the failing hook disabled.
 - Bindings exactly as ARCHITECTURE 6.3. Touch: drag anywhere on `#game` except controls (`button, a, input, select,
   textarea, label, [tabindex], .sl-interactive`); once a TouchEvent is seen, pointer events of type touch are ignored.
   When the dragging finger lifts while another finger is still down on the playfield, that finger takes over the drag.
+  Enter or Space that activates a focused button stays a menu press: it is never a player edge (co-op P2's Enter bomb).
   Mouse: left-drag moves, right-click = bomb, context menu suppressed on `#game`. First keydown/pointerdown/touch
   calls `SL.audio.unlock()`. Window blur / hidden tab pause a running mission (`SL.game.pause('blur')`).
 

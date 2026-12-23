@@ -120,7 +120,11 @@
         next.focus({ preventScroll: true });
         next.scrollIntoView({ block: 'nearest' });
         if (SL.audio && SL.audio.sfx) SL.audio.sfx('ui_move');
-      } else if (m.confirm && SL.input.lastDevice === 'gamepad') (btns[i] || btns[0]).click();
+      } else if (m.confirm && SL.input.lastDevice === 'gamepad') {
+        (btns[i] || btns[0]).click();
+        // A is also the bomb button: the press that chose Resume, Retry or a mission must not drop a bomb as play starts
+        for (const p of SL.input.players) p.bomb = false;
+      }
     },
   };
 

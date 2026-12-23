@@ -5,10 +5,12 @@
 // exceptions, bounded entity counts, finite player positions, the director reaching the boss, the boss defeated
 // within 240 s of sim time after it appears, and mission completion. Screenshots go to shots/smoke/
 // (<mission>_<mode>_10s, _60s, _boss, _results). Prints a table; exits 1 when anything failed.
-// The in-page suite (?test=smoke, window.__TEST__) runs first unless --no-suite.
+// The in-page suite (?test=smoke, window.__TEST__) runs first unless --no-suite. Then the controls checks (unless
+// --no-controls) drive the real-time game with real key and gamepad input: gamepad A and co-op Enter on Resume not
+// dropping a bomb.
 //
 // Options: --page dist/earthvanguard.html  --only m1,s2  --modes solo,coop  --chunk 2 (sim seconds per eval)
-//          --max 900 (sim seconds allowed to reach the boss)  --boss-time 240  --no-suite  --no-shots
+//          --max 900 (sim seconds allowed to reach the boss)  --boss-time 240  --no-suite  --no-controls  --no-shots
 //          --limits enemies=150,ebullets=1000  --gpu default|swiftshader  --size 720x1280
 import { launch } from './cdp.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -90,6 +92,72 @@ if (!flag('no-suite')) {
   if (errs.length) { row.status = 'FAIL'; row.notes.push(...errs.slice(0, 5)); }
   if (row.status !== 'PASS') failed = true;
   rows.push(row);
+}
+
+// ---------------------------------------------------------------- controls (real input, real-time loop)
+async function waitFor(expr, ms = 3000) {
+  for (let i = 0; i < ms / 50; i++) {
+    try { if (await b.eval(expr)) return true; } catch {}
+    await sleep(50);
+  }
+  return false;
+}
+// gamepad: a fake standard pad that pollPads() reads every frame
+const PAD_JS = `(() => {
+  const pad = { id: 'smoke pad', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0],
+    buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+  navigator.getGamepads = () => [pad, null, null, null];
+  window.__padSet = (i, on) => { pad.buttons[i] = { pressed: on, value: on ? 1 : 0 }; };
+})()`;
+async function padPress(i) {
+  await b.eval(`__padSet(${i}, true)`);
+  await sleep(120);
+  await b.eval(`__padSet(${i}, false)`);
+  await sleep(120);
+}
+const bombs = () => b.eval('JSON.stringify(SL.world.players.map((p) => p.bombs))');
+
+const CONTROLS = [
+  ['gamepad: A on Resume', 'mission=m1&mute=1&seed=7&god=1', async () => {
+    await b.eval(PAD_JS);
+    const before = await bombs();
+    await padPress(9); // Start
+    if (!(await waitFor('SL.game.paused && document.activeElement && document.activeElement.textContent === "Resume"'))) return 'Start did not open the pause menu on Resume';
+    await padPress(0); // A
+    if (!(await waitFor('!SL.game.paused'))) return 'A did not resume';
+    await sleep(200);
+    const after = await bombs();
+    return after === before ? '' : 'resuming with A dropped a bomb (bombs ' + before + ' -> ' + after + ')';
+  }],
+  ['keyboard: co-op Enter on Resume', 'mission=m1&mute=1&seed=7&god=1&coop=1', async () => {
+    const before = await bombs();
+    await b.key('Escape');
+    if (!(await waitFor('SL.game.paused && document.activeElement && document.activeElement.textContent === "Resume"'))) return 'Escape did not open the pause menu on Resume';
+    await b.key('Enter');
+    if (!(await waitFor('!SL.game.paused'))) return 'Enter did not resume';
+    await sleep(200);
+    const after = await bombs();
+    return after === before ? '' : 'resuming with Enter dropped player 2\'s bomb (bombs ' + before + ' -> ' + after + ')';
+  }],
+];
+
+if (!flag('no-controls')) {
+  for (const [name, query, run] of CONTROLS) {
+    const from = b.logs.length;
+    const row = { mission: 'controls', mode: name, status: 'FAIL', notes: [] };
+    rows.push(row);
+    if (!(await load(query))) row.notes.push('page did not boot');
+    else {
+      let problem;
+      try { problem = await run(); } catch (e) { problem = 'threw: ' + e.message; }
+      if (problem) row.notes.push(problem);
+    }
+    const errs = newErrors(from);
+    row.errors = errs.length;
+    row.notes.push(...errs.slice(0, 5));
+    row.status = row.notes.length ? 'FAIL' : 'PASS';
+    if (row.status !== 'PASS') failed = true;
+  }
 }
 
 // ---------------------------------------------------------------- missions

@@ -169,7 +169,8 @@ node tools/smoke.mjs --no-shots
 ```
 
 The same smoke suite runs automatically for pull requests. It covers each mission in solo and co-op and checks
-mission completion, bounded entity counts, and browser errors. Its flags are listed at the top of `tools/smoke.mjs`.
+mission completion, bounded entity counts, and browser errors, and it presses the pause menu with real keyboard and
+gamepad input. Its flags are listed at the top of `tools/smoke.mjs`.
 The tools look for Chrome at its default Windows path; elsewhere set `CHROME=/path/to/chrome`.
 
 **Developer panel:** press the `` ` `` (backquote) key in the game, or add `?dev=1` to the URL (that also adds a DEV

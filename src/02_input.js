@@ -6,7 +6,8 @@
    per-player state once per frame. mx/my and dragX/dragY are in world (logical) directions: in landscape
    (SL.render.land) the screen is the world turned a quarter turn, so screen right = world up (-y) and screen down =
    world +x. sx/sy keep the raw screen-direction axes for screens that draw in screen space (Puff's Ocean). Calls SL.audio.unlock() on the first gestures and pauses missions on
-   window blur or a hidden tab. */
+   window blur or a hidden tab. Enter or Space that activates a focused button reaches menus only, never the players (so
+   co-op P2's Enter doesn't also drop a bomb as Resume closes the pause menu). */
 (function (SL) {
   'use strict';
 
@@ -292,7 +293,9 @@
     if (PREVENT.has(code) && !isControl(e.target)) e.preventDefault();
     I.lastDevice = 'keyboard';
     if (!e.repeat) {
-      if (!held.has(code)) downs.push(code);
+      // Enter / Space on a focused button presses that button; it is not also a game press (co-op P2's Enter bomb)
+      const activates = (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') && !!(e.target && e.target.closest && e.target.closest('button'));
+      if (!held.has(code) && !activates) downs.push(code);
       held.add(code);
     }
     menuDowns.push(code);
