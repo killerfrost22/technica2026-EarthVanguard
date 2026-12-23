@@ -4,6 +4,14 @@
 
 .sl-echo { padding: 0; justify-content: flex-start; background: #04060b; }
 .sl-echo__canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+/* Echo's touch Pause button: top left under the keycard and shard count, clear of the floor title and the exit hatch
+   at the top centre of every floor. The HUD is drawn in logical px (720 across the box's short side, so 100cqmin / 720)
+   times the Text size setting (--ts), so the button follows it at every size and in both orientations. */
+.sl-echo .sl-touch-pause {
+  top: calc(82 * var(--ts, 1.15) * 100cqmin / 720);
+  left: calc(22 * var(--ts, 1.15) * 100cqmin / 720);
+  translate: none;
+}
 
 .sl-echo__overlay {
   position: absolute;

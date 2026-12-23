@@ -143,10 +143,10 @@ async function padPress(i, expr) {
 const bombs = () => b.eval('JSON.stringify(SL.world.players.map((p) => p.bombs))');
 // a bomb only goes off once the jets are flying (not during the launch), so the checks wait for that first
 const flying = () => waitFor('SL.world.players.length && SL.world.players.every((p) => p.control && !p.outro && p.alive)', 15000);
-/** Lets the game run at least 8 frames (game time per frame is capped at 1/30 s). */
-async function someFrames() {
+/** Lets the real-time loop run for `s` seconds of its clock (at least 8 frames by default). */
+async function someFrames(s = 0.25) {
   const t = await b.eval('SL.time.real');
-  return waitFor('SL.time.real > ' + (t + 0.25), 15000);
+  return waitFor('SL.time.real > ' + (t + s), 15000);
 }
 /** The mission's own touch buttons that are on screen now (not Echo's or Puff's Pause). */
 const missionTouchButtons = () => b.eval(`JSON.stringify(Array.from(document.querySelectorAll('.sl-touch .sl-touch-btn'))
@@ -169,6 +169,57 @@ const CONTROLS = [
     const r = await touchPause('.sl-echo .sl-touch-pause');
     if (typeof r === 'string') return r;
     return (await waitFor('SL.echo.state === "paused"')) ? '' : 'tapping Pause did not pause Echo (state ' + (await b.eval('SL.echo.state')) + ')';
+  }],
+  // A small phone (320 x 568, where the 44 px minimum makes the button largest against the floor), Extra-large text,
+  // the floor with the longest name, the player standing below the exit: the Pause button must cover neither the floor
+  // title nor the exit hatch (a tap meant for the hatch would pause).
+  ['Echo pause: clear of title and exit', 'screen=echo&echo=play&sector=2&mute=1', async () => {
+    const ts = await b.eval('SL.save.settings.textScale');
+    await b.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 568, deviceScaleFactor: 1, mobile: false });
+    await b.eval('SL.save.settings.textScale = 1.5; SL.bus.emit("settingsChanged", { key: "textScale" })');
+    try {
+      await someFrames();
+      await tap(160, 340);
+      await b.eval(`(() => {
+        const R = SL.echo.run;
+        R.grid.forEach((row, y) => { const x = Array.from(row).indexOf('X'); if (x >= 0) { R.px = (x + 0.5) * 64; R.py = (y + 2.5) * 64; } });
+        // record where the floor title ("B1 · ...") is drawn, in CSS px
+        const fill = CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText = function (str, x, y, mw) {
+          if (/^B\\d · /.test(str) && this.canvas.isConnected) {
+            const m = this.measureText(str), t = this.getTransform(), r = this.canvas.getBoundingClientRect();
+            const sx = r.width / this.canvas.width, sy = r.height / this.canvas.height;
+            const at = (px, py) => [r.left + (t.a * px + t.c * py + t.e) * sx, r.top + (t.b * px + t.d * py + t.f) * sy];
+            const a = at(x - m.actualBoundingBoxLeft, y - m.actualBoundingBoxAscent), z = at(x + m.actualBoundingBoxRight, y + m.actualBoundingBoxDescent);
+            window.__floorTitle = { text: str, box: [a[0], a[1], z[0], z[1]] };
+          }
+          return fill.call(this, str, x, y, mw);
+        };
+      })()`);
+      await someFrames(1.5); // the camera eases onto her
+      const g = JSON.parse(await b.eval(`JSON.stringify((() => {
+        const R = SL.echo.run, c = document.querySelector('.sl-echo canvas').getBoundingClientRect();
+        const btn = document.querySelector('.sl-echo .sl-touch-pause');
+        if (btn.hidden || SL.echo.state !== 'play') return { err: 'Pause button hidden or not playing (' + SL.echo.state + ')' };
+        const p = btn.getBoundingClientRect(), sx = c.width / SL.render.vw, sy = c.height / SL.render.vh;
+        let ex = -1, ey = -1;
+        R.grid.forEach((row, y) => { const x = Array.from(row).indexOf('X'); if (x >= 0) { ex = x; ey = y; } });
+        const hx = c.left + ((ex + 0.5) * 64 - Math.round(R.cam.x)) * sx, hy = c.top + ((ey + 0.5) * 64 - Math.round(R.cam.y)) * sy;
+        const f = window.__floorTitle || { text: '', box: [0, 0, 0, 0] };
+        return { pause: [p.left, p.top, p.right, p.bottom], hatch: [hx - 32 * sx, hy - 32 * sy, hx + 32 * sx, hy + 32 * sy], title: f.box, text: f.text };
+      })())`));
+      if (g.err) return g.err;
+      const hit = (a, z) => a[0] < z[2] && z[0] < a[2] && a[1] < z[3] && z[1] < a[3];
+      const px = (a) => a.map(Math.round).join(',');
+      if (!g.text) return 'the floor title was never drawn';
+      const bad = [];
+      if (hit(g.pause, g.title)) bad.push('the floor title "' + g.text + '" [' + px(g.title) + ']');
+      if (hit(g.pause, g.hatch)) bad.push('the exit hatch [' + px(g.hatch) + ']');
+      return bad.length ? 'Pause [' + px(g.pause) + '] covers ' + bad.join(' and ') : '';
+    } finally {
+      await b.eval('SL.save.settings.textScale = ' + JSON.stringify(ts) + '; SL.bus.emit("settingsChanged", { key: "textScale" })');
+      await b.send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
+    }
   }],
   ['touch pause: Puff', 'save=mid&screen=puff&puff=play&mute=1', async () => {
     const r = await touchPause('.sl-puff .sl-touch-pause');
