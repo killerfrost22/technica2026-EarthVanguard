@@ -1587,6 +1587,7 @@
     try {
       step(dt);
       render();
+      syncPauseButton();
     } catch (err) {
       U.warnOnce('echo-frame', '[SL.echo] frame threw:', err);
     }
@@ -1596,7 +1597,14 @@
   G.tick = function (dt) {
     step(dt);
     render();
+    syncPauseButton();
   };
+
+  /** The touch Pause button shows during a run on touch screens (keyboards and pads have Escape and Start). */
+  function syncPauseButton() {
+    const b = ui && ui.pause, show = G.state === 'play' && SL.input.lastDevice === 'touch';
+    if (b && b.hidden === show) b.hidden = !show;
+  }
 
   function clearPanel() {
     if (ui && ui.panel) { ui.panel.remove(); ui.panel = null; }
@@ -1785,7 +1793,10 @@
       canvas.setAttribute('aria-label', 'Echo: Blue Arrow escaping a dark facility by sound');
       canvas.setAttribute('role', 'img');
       root.appendChild(canvas);
-      ui = { root, canvas, ctx: canvas.getContext('2d'), panel: null };
+      ui = { root, canvas, ctx: canvas.getContext('2d'), panel: null, pause: SL.ui.pauseButton() };
+      ui.pause.classList.add('sl-touch-pause');
+      ui.pause.hidden = true;
+      root.appendChild(ui.pause);
       // touch / mouse: drag to move, tap to echo
       const down = (e) => {
         if (e.target !== canvas || touch.id >= 0) return;

@@ -96,7 +96,8 @@ running with only the failing hook disabled.
   with 0.38 s / 0.11 s auto-repeat). Keys: WASD/arrows, Enter/NumpadEnter/Space confirm, Escape/Backspace back,
   Escape/P pause.
 - `update()` once per frame (the loop and `sim` call it), `inject(i, partial)` (overrides fields this frame),
-  `press(i, 'bomb'|'skill'|'pause')` (edge on the next update; touch buttons), `setCoop(bool)`, `lastDevice`
+  `press(i, 'bomb'|'skill'|'pause')` (edge on the next update; touch buttons; `'pause'` also sets `menu.pause`),
+  `setCoop(bool)`, `lastDevice`
   (`'keyboard'|'mouse'|'touch'|'gamepad'`), `padFor = [p1PadIndex, p2PadIndex]` (-1 = none).
   **(ext)** `coop`, `autoPads` (true: padFor is recomputed per frame by the 6.3 rules), `forceAutoFire` (true while
   the last device is touch), `gamepads` (connected count), `dragging`, `isHeld(code)`, `reset()`, `maps`.

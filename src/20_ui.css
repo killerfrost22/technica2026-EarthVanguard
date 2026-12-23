@@ -149,6 +149,24 @@
   color: var(--sl-text);
   font-size: calc(2.4 * var(--f));
 }
+/* Pause: a small glass button with two bars, never under 44 px so a thumb can hit it on the smallest phones */
+.sl-touch-btn--pause {
+  width: max(44px, calc(10 * var(--u)));
+  height: max(44px, calc(10 * var(--u)));
+  border-color: rgba(200, 225, 255, 0.55);
+  background: rgba(4, 10, 22, 0.55);
+  box-shadow: inset 0 calc(0.3 * var(--u)) 0 rgba(255, 255, 255, 0.18);
+  color: var(--sl-text);
+}
+.sl-touch-btn__bars {
+  display: block;
+  box-sizing: border-box;
+  width: max(14px, calc(3.4 * var(--u)));
+  height: max(16px, calc(3.8 * var(--u)));
+  border-inline: max(5px, calc(1.2 * var(--u))) solid currentColor;
+}
+/* the Pause button Echo and Puff's Ocean put over their own game: top center, clear of their corner readouts */
+.sl-touch-pause { position: absolute; top: calc(3 * var(--u)); left: 50%; translate: -50% 0; z-index: 2; }
 .sl-touch-btn.is-down { transform: scale(0.94); filter: brightness(1.3); }
 .sl-touch-btn:focus-visible { outline: calc(0.55 * var(--u)) solid var(--sl-amber-hi); outline-offset: calc(0.6 * var(--u)); }
 

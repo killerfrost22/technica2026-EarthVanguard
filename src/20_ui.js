@@ -3,7 +3,8 @@
    (Start, 2 Players, Missions once a second mission is open), missions (mission select), pause, results and failed via SL.screens.define(id, {build(root, params), onShow, onHide,
    onInput(menu)}), and SL.hud = { draw(ctx), banner(text, {sub, color, duration}), touchButtons(show) }: hull and
    shield bars, lives, bombs, weapon, score, multiplier, credits, boss bar with phase marks, banners (also for
-   bus 'bossWarning' and 'hazardWarning'), and DOM BOMB / SKILL touch buttons.
+   bus 'bossWarning' and 'hazardWarning'), and DOM PAUSE / SKILL / BOMB touch buttons. SL.ui.pauseButton() makes
+   another touch Pause button for screens that run their own game (Echo, Puff's Ocean); it presses Escape's 'pause'.
    The HUD lays itself out in SL.render.vw x vh (720x1280 portrait, 1280x720 landscape) divided by the Text size
    setting (settings.textScale, also the CSS --ts factor), so bigger text scales the whole HUD.
    21_game.js calls SL.ui.update(realDt) every frame; it dispatches onInput(menu) to the current screen and
@@ -125,6 +126,11 @@
         // A is also the bomb button: the press that chose Resume, Retry or a mission must not drop a bomb as play starts
         for (const p of SL.input.players) p.bomb = false;
       }
+    },
+
+    /** A touch Pause button: the same press as Escape, P or Start. Its owner shows and hides it. */
+    pauseButton() {
+      return touchButton('Pause', 'pause', el('i', 'sl-touch-btn__bars'));
     },
   };
 
@@ -490,25 +496,28 @@
     },
   };
 
+  /** A round touch button that presses `act` for player 1; content defaults to the label and a count slot. */
+  function touchButton(label, act, ...content) {
+    const b = el('button', 'sl-touch-btn sl-touch-btn--' + act);
+    b.type = 'button';
+    b.tabIndex = -1;
+    b.setAttribute('aria-label', label);
+    b.append(...(content.length ? content : [el('b', '', label), el('span', '', '')]));
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); SL.input.press(0, act); b.classList.add('is-down'); });
+    b.addEventListener('mousedown', (e) => e.preventDefault());
+    const up = () => b.classList.remove('is-down');
+    b.addEventListener('pointerup', up);
+    b.addEventListener('pointercancel', up);
+    b.addEventListener('pointerleave', up);
+    return b;
+  }
+
   function buildTouch() {
     touchEl = el('div', 'sl-touch');
     touchEl.hidden = true;
-    const mk = (label, act) => {
-      const b = el('button', 'sl-touch-btn sl-touch-btn--' + act);
-      b.type = 'button';
-      b.tabIndex = -1;
-      b.setAttribute('aria-label', label);
-      b.append(el('b', '', label), el('span', '', ''));
-      b.addEventListener('pointerdown', (e) => { e.preventDefault(); SL.input.press(0, act); b.classList.add('is-down'); });
-      b.addEventListener('mousedown', (e) => e.preventDefault());
-      const up = () => b.classList.remove('is-down');
-      b.addEventListener('pointerup', up);
-      b.addEventListener('pointercancel', up);
-      b.addEventListener('pointerleave', up);
-      return b;
-    };
-    bombBtn = mk('BOMB', 'bomb');
-    touchEl.append(mk('SKILL', 'skill'), bombBtn);
+    bombBtn = touchButton('BOMB', 'bomb');
+    // phones have no Escape key: Pause sits above the other two, out of the way of the thumb on BOMB
+    touchEl.append(UI.pauseButton(), touchButton('SKILL', 'skill'), bombBtn);
     uiEl.appendChild(touchEl);
   }
 

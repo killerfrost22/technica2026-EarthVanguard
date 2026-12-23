@@ -6,8 +6,8 @@
 // within 240 s of sim time after it appears, and mission completion. Screenshots go to shots/smoke/
 // (<mission>_<mode>_10s, _60s, _boss, _results). Prints a table; exits 1 when anything failed.
 // The in-page suite (?test=smoke, window.__TEST__) runs first unless --no-suite. Then the controls checks (unless
-// --no-controls) drive the real-time game with real key and gamepad input: gamepad A and co-op Enter on Resume not
-// dropping a bomb.
+// --no-controls) drive the real-time game with real key, touch and gamepad input: the touch Pause button in a mission,
+// Echo and Puff's Ocean, and gamepad A and co-op Enter on Resume not dropping a bomb.
 //
 // Options: --page dist/earthvanguard.html  --only m1,s2  --modes solo,coop  --chunk 2 (sim seconds per eval)
 //          --max 900 (sim seconds allowed to reach the boss)  --boss-time 240  --no-suite  --no-controls  --no-shots
@@ -102,6 +102,30 @@ async function waitFor(expr, ms = 3000) {
   }
   return false;
 }
+/** Centre and size of the first visible element matching sel, or null. */
+async function visibleRect(sel) {
+  return b.eval(`(() => {
+    const e = Array.from(document.querySelectorAll(${JSON.stringify(sel)})).find((n) => !n.closest('[hidden]') && n.getClientRects().length);
+    if (!e) return null;
+    const r = e.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height };
+  })()`);
+}
+async function tap(x, y) {
+  await b.touch('touchStart', x, y);
+  await sleep(60);
+  await b.touch('touchEnd');
+}
+/** Taps the middle of the screen (the game now counts touch as the last device), then taps the Pause button. */
+async function touchPause(sel) {
+  await tap(W / 2, H * 0.6);
+  let r = null;
+  for (let i = 0; i < 40 && !r; i++) { r = await visibleRect(sel); if (!r) await sleep(50); }
+  if (!r) return 'Pause button never showed after a tap';
+  if (r.w < 44 || r.h < 44) return 'Pause button is ' + Math.round(r.w) + 'x' + Math.round(r.h) + ' px (under 44)';
+  await tap(r.x, r.y);
+  return r;
+}
 // gamepad: a fake standard pad that pollPads() reads every frame
 const PAD_JS = `(() => {
   const pad = { id: 'smoke pad', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0],
@@ -118,6 +142,23 @@ async function padPress(i) {
 const bombs = () => b.eval('JSON.stringify(SL.world.players.map((p) => p.bombs))');
 
 const CONTROLS = [
+  ['touch pause: mission', 'mission=m1&mute=1&seed=7&god=1', async () => {
+    const r = await touchPause('.sl-touch-btn--pause');
+    if (typeof r === 'string') return r;
+    if (!(await waitFor('SL.game.paused && SL.ui.current === "pause"'))) return 'tapping Pause did not pause the mission';
+    await tap(r.x, r.y);
+    return (await waitFor('!SL.game.paused && !SL.ui.current')) ? '' : 'tapping Pause again did not resume';
+  }],
+  ['touch pause: Echo', 'screen=echo&echo=play&sector=0&mute=1', async () => {
+    const r = await touchPause('.sl-echo .sl-touch-pause');
+    if (typeof r === 'string') return r;
+    return (await waitFor('SL.echo.state === "paused"')) ? '' : 'tapping Pause did not pause Echo (state ' + (await b.eval('SL.echo.state')) + ')';
+  }],
+  ['touch pause: Puff', 'save=mid&screen=puff&puff=play&mute=1', async () => {
+    const r = await touchPause('.sl-puff .sl-touch-pause');
+    if (typeof r === 'string') return r;
+    return (await waitFor('SL.puff.state === "paused"')) ? '' : 'tapping Pause did not pause Puff\'s Ocean (state ' + (await b.eval('SL.puff.state')) + ')';
+  }],
   ['gamepad: A on Resume', 'mission=m1&mute=1&seed=7&god=1', async () => {
     await b.eval(PAD_JS);
     const before = await bombs();
@@ -142,6 +183,7 @@ const CONTROLS = [
 ];
 
 if (!flag('no-controls')) {
+  await b.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
   for (const [name, query, run] of CONTROLS) {
     const from = b.logs.length;
     const row = { mission: 'controls', mode: name, status: 'FAIL', notes: [] };
@@ -158,6 +200,7 @@ if (!flag('no-controls')) {
     row.status = row.notes.length ? 'FAIL' : 'PASS';
     if (row.status !== 'PASS') failed = true;
   }
+  await b.send('Emulation.setTouchEmulationEnabled', { enabled: false });
 }
 
 // ---------------------------------------------------------------- missions

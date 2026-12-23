@@ -114,8 +114,8 @@ Rules:
   Screenshots are PNG files: open them with the Read tool and look at them.
 - Smoke: `python3 tools/build.py --no-publish && node tools/smoke.mjs` (or `bash tools/smoke.sh` under WSL,
   which builds first) runs every mission with autopilot + god mode + fast-forward and checks errors,
-  entity-count sanity, boss defeat, and mission completion, plus real key and gamepad checks of the
-  pause menu (6.12). Screenshots go to `shots/smoke/` (git-ignored;
+  entity-count sanity, boss defeat, and mission completion, plus real touch, key and gamepad checks of the
+  pause controls (6.12). Screenshots go to `shots/smoke/` (git-ignored;
   `--no-shots` skips them). Pull requests run it in CI (`.github/workflows/smoke.yml`). Outside Windows set
   `CHROME=/path/to/chrome`.
 - The bar is zero console errors and zero exceptions in every test.
@@ -241,7 +241,8 @@ the game runs end to end before content lands. Content modules (6.10) replace th
   keyboard and gamepads, for the UI.
 - `SL.input.update()` runs once per frame before `SL.update`. `SL.input.inject(i, partial)` overrides a
   player's state for the current frame (autopilot, tests). `SL.input.press(i, 'bomb'|'skill'|'pause')`
-  queues an edge (touch buttons). `SL.input.setCoop(bool)`. `SL.input.lastDevice`.
+  queues an edge (touch buttons); `'pause'` also sets `menu.pause`, as Escape does. `SL.input.setCoop(bool)`.
+  `SL.input.lastDevice`.
   `SL.input.padFor = [padIndexForP1, padIndexForP2]`.
 - Bindings (`KeyboardEvent.code`):
   - Solo P1: move WASD and arrows; bomb `KeyX`/`KeyQ`/`KeyK`; skill `KeyC`/`KeyE`/`KeyL`; focus Shift;
@@ -253,8 +254,9 @@ the game runs end to end before content lands. Content modules (6.10) replace th
     (manual mode); Start pause. Solo: any pad drives P1. Co-op: two pads → pad 0 is P1, pad 1 is P2;
     exactly one pad → P2 (P1 keeps WASD).
   - Touch (P1): drag anywhere on the playfield (except buttons) to move the jet by the finger's delta ×
-    touchSensitivity (relative, like Lightning Fighter). Auto-fire is forced on. BOMB and SKILL buttons
-    are DOM elements owned by ui that call `SL.input.press(0, …)`.
+    touchSensitivity (relative, like Lightning Fighter). Auto-fire is forced on. PAUSE, SKILL and BOMB buttons
+    are DOM elements owned by ui that call `SL.input.press(0, …)`; Echo and Puff's Ocean show their own Pause
+    button (`SL.ui.pauseButton()`) at the top during a run on touch screens.
   - Enter or Space that activates a focused button is a menu press only: it never becomes a player edge (co-op
     P2's Enter bomb). A gamepad A that clicks a menu button is not also a bomb.
   - Mouse: hold the left button and drag (same as touch). Right-click is bomb (context menu suppressed on
@@ -461,7 +463,8 @@ the game runs end to end before content lands. Content modules (6.10) replace th
 - `20_ui.js`: `SL.ui = { show(id, params), hide(), current, toast(text) }`; `SL.screens.define(id, {
   build(root, params) → element, onShow, onHide, onInput(menu) })` for `title, callsign, coop, starmap,
   hangar, skills, briefing, pause, settings, results, failed, ending, controls`; `SL.hud = { draw(ctx),
-  banner(text, {sub, color, duration}), touchButtons(show) }`.
+  banner(text, {sub, color, duration}), touchButtons(show) }`. **(ext)** `SL.ui.pauseButton()` returns a touch
+  Pause button (presses `'pause'`) for screens that run their own game; its owner shows and hides it.
 - `03_audio.js`: as 6.4.
 
 ### 6.11 `21_game.js`: states, missions, director
@@ -527,8 +530,8 @@ the game runs end to end before content lands. Content modules (6.10) replace th
   `autopilot=2&god=1&mute=1&seed=7` (solo and co-op), simulated in chunks. It asserts no exceptions,
   bounded entity counts, the director reaching the boss, the boss defeated within 240 s of sim time, and
   mission completion, with screenshots at 10 s, 60 s, the boss, and the results screen. It prints a table.
-  Before the missions, controls checks drive the real-time game with real input: gamepad A and co-op Enter on
-  Resume keeping every bomb.
+  Before the missions, controls checks drive the real-time game with real input: the touch Pause button in a
+  mission, Echo and Puff's Ocean; gamepad A and co-op Enter on Resume keeping every bomb.
 
 ### 6.13 Cross-module extensions (adopted from GDD section 22)
 
