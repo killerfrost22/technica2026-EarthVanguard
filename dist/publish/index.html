@@ -696,6 +696,8 @@ body {
   box-shadow: inset 0 calc(0.3 * var(--u)) 0 rgba(255, 255, 255, 0.18);
   color: var(--sl-text);
 }
+/* a little more room above SKILL than the stack's gap, so a thumb going for SKILL doesn't pause */
+.sl-touch .sl-touch-btn--pause { margin-bottom: calc(2 * var(--u)); }
 .sl-touch-btn__bars {
   display: block;
   box-sizing: border-box;
@@ -703,7 +705,17 @@ body {
   height: max(16px, calc(3.8 * var(--u)));
   border-inline: max(5px, calc(1.2 * var(--u))) solid currentColor;
 }
-/* the Pause button Echo and Puff's Ocean put over their own game: top center, clear of their corner readouts */
+/* while the pause menu is up the button resumes: a play triangle, nudged right to sit visually centred */
+.sl-touch-btn--pause.is-resume .sl-touch-btn__bars {
+  width: 0;
+  height: 0;
+  border-inline: max(15px, calc(3.6 * var(--u))) solid transparent;
+  border-inline-end-width: 0;
+  border-inline-start-color: currentColor;
+  border-block: max(9px, calc(2.2 * var(--u))) solid transparent;
+  margin-inline-start: max(4px, calc(1 * var(--u)));
+}
+/* the Pause button Puff's Ocean puts over its own game: top center, in the sky above the water */
 .sl-touch-pause { position: absolute; top: calc(3 * var(--u)); left: 50%; translate: -50% 0; z-index: 2; }
 .sl-touch-btn.is-down { transform: scale(0.94); filter: brightness(1.3); }
 .sl-touch-btn:focus-visible { outline: calc(0.55 * var(--u)) solid var(--sl-amber-hi); outline-offset: calc(0.6 * var(--u)); }
@@ -870,6 +882,14 @@ body {
 
 .sl-echo { padding: 0; justify-content: flex-start; background: #04060b; }
 .sl-echo__canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+/* Echo's touch Pause button: top left under the keycard and shard count, clear of the floor title and the exit hatch
+   at the top centre of every floor. The HUD is drawn in logical px (720 across the box's short side, so 100cqmin / 720)
+   times the Text size setting (--ts), so the button follows it at every size and in both orientations. */
+.sl-echo .sl-touch-pause {
+  top: calc(82 * var(--ts, 1.15) * 100cqmin / 720);
+  left: calc(22 * var(--ts, 1.15) * 100cqmin / 720);
+  translate: none;
+}
 
 .sl-echo__overlay {
   position: absolute;
@@ -33799,7 +33819,7 @@ body {
   }
 
   let uiEl = null, cur = null, toastEl = null, toastTimer = 0;
-  let touchEl = null, bombBtn = null;
+  let touchEl = null, bombBtn = null, pauseBtn = null;
 
   const UI = SL.ui = {
     current: null,
@@ -33843,7 +33863,17 @@ body {
 
     update() {
       const m = SL.input.menu;
-      if (SL.game.state === 'mission' && SL.input.lastDevice === 'touch' && touchEl && touchEl.hidden && !SL.game.outro) HUD.touchButtons(true);
+      // not during a story scene (Puff's memory runs its own screen and Pause over the paused mission) or the fly-out
+      if (SL.game.state === 'mission' && SL.input.lastDevice === 'touch' && touchEl && touchEl.hidden && !SL.game.outro &&
+        SL.game.pauseReason !== 'story') HUD.touchButtons(true);
+      if (pauseBtn) {
+        // while the pause menu is up the same button resumes, so it says so
+        const resume = SL.game.paused && (SL.game.pauseReason === 'pause' || SL.game.pauseReason === 'blur');
+        if (pauseBtn.classList.contains('is-resume') !== resume) {
+          pauseBtn.classList.toggle('is-resume', resume);
+          pauseBtn.setAttribute('aria-label', resume ? 'Resume' : 'Pause');
+        }
+      }
       if (bombBtn) {
         const p = SL.world.players[0];
         const n = p && !p.display ? p.bombs : 0;
@@ -34247,6 +34277,8 @@ body {
     b.setAttribute('aria-label', label);
     b.append(...(content.length ? content : [el('b', '', label), el('span', '', '')]));
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); SL.input.press(0, act); b.classList.add('is-down'); });
+    // a click with no pointer (detail 0) comes from a screen reader, Voice Control or switch access
+    b.addEventListener('click', (e) => { if (e.detail === 0) SL.input.press(0, act); });
     b.addEventListener('mousedown', (e) => e.preventDefault());
     const up = () => b.classList.remove('is-down');
     b.addEventListener('pointerup', up);
@@ -34259,8 +34291,9 @@ body {
     touchEl = el('div', 'sl-touch');
     touchEl.hidden = true;
     bombBtn = touchButton('BOMB', 'bomb');
+    pauseBtn = UI.pauseButton();
     // phones have no Escape key: Pause sits above the other two, out of the way of the thumb on BOMB
-    touchEl.append(UI.pauseButton(), touchButton('SKILL', 'skill'), bombBtn);
+    touchEl.append(pauseBtn, touchButton('SKILL', 'skill'), bombBtn);
     uiEl.appendChild(touchEl);
   }
 
@@ -34274,6 +34307,8 @@ body {
     SL.bus.on('bossWarning', (e) => HUD.banner('WARNING', { sub: (e && e.name ? e.name + ' approaching' : 'Massive contact'), color: '#ff5c8a', duration: 2.6 }));
     SL.bus.on('hazardWarning', (e) => HUD.banner((e && e.text) || 'HAZARD', { sub: 'Hazard ahead', color: '#ffb53f', duration: 2.2 }));
     SL.bus.on('missionStart', () => { banners.length = 0; banner = null; boss.shown = 0; boss.hp = 1; });
+    // the jets fly out on their own: nothing to pause, bomb or trigger until the results
+    SL.bus.on('missionOutro', () => HUD.touchButtons(false));
     applyTextScale();
     SL.bus.on('settingsChanged', (e) => { if (e && e.key === 'textScale') applyTextScale(); });
     SL.bus.on('missionEnd', () => { banners.length = 0; banner = null; });
