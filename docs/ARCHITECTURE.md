@@ -255,7 +255,8 @@ the game runs end to end before content lands. Content modules (6.10) replace th
     exactly one pad → P2 (P1 keeps WASD).
   - Touch (P1): drag anywhere on the playfield (except buttons) to move the jet by the finger's delta ×
     touchSensitivity (relative, like Lightning Fighter). Auto-fire is forced on. PAUSE, SKILL and BOMB buttons
-    are DOM elements owned by ui that call `SL.input.press(0, …)`; Echo and Puff's Ocean show their own Pause
+    are DOM elements owned by ui that call `SL.input.press(0, …)`; they stay hidden while a story scene holds the
+    mission (`pauseReason 'story'`, Puff's memory). Echo and Puff's Ocean show their own Pause
     button (`SL.ui.pauseButton()`) at the top during a run on touch screens.
   - Enter or Space that activates a focused button is a menu press only: it never becomes a player edge (co-op
     P2's Enter bomb). A gamepad A that clicks a menu button is not also a bomb.

@@ -100,7 +100,9 @@
 
     update() {
       const m = SL.input.menu;
-      if (SL.game.state === 'mission' && SL.input.lastDevice === 'touch' && touchEl && touchEl.hidden && !SL.game.outro) HUD.touchButtons(true);
+      // not during a story scene (Puff's memory runs its own screen and Pause over the paused mission) or the fly-out
+      if (SL.game.state === 'mission' && SL.input.lastDevice === 'touch' && touchEl && touchEl.hidden && !SL.game.outro &&
+        SL.game.pauseReason !== 'story') HUD.touchButtons(true);
       if (bombBtn) {
         const p = SL.world.players[0];
         const n = p && !p.display ? p.bombs : 0;

@@ -148,6 +148,9 @@ async function someFrames() {
   const t = await b.eval('SL.time.real');
   return waitFor('SL.time.real > ' + (t + 0.25), 15000);
 }
+/** The mission's own touch buttons that are on screen now (not Echo's or Puff's Pause). */
+const missionTouchButtons = () => b.eval(`JSON.stringify(Array.from(document.querySelectorAll('.sl-touch .sl-touch-btn'))
+  .filter((e) => !e.closest('[hidden]') && e.getClientRects().length).map((e) => e.getAttribute('aria-label')))`);
 
 const CONTROLS = [
   ['page icon', 'mute=1', async () => {
@@ -192,6 +195,23 @@ const CONTROLS = [
     await someFrames();
     const after = await bombs();
     return after === before ? '' : 'resuming with Enter dropped player 2\'s bomb (bombs ' + before + ' -> ' + after + ')';
+  }],
+  // Puff's memory (Mission 1's black hole) pauses the mission for the story and runs Puff's Ocean over it with its own
+  // Pause; the mission's PAUSE / SKILL / BOMB must stay hidden there, or a tap on them pauses or bombs underneath.
+  ['touch: buttons during Puff\'s memory', 'mute=1&seed=7&god=1', async () => {
+    // started the way Start does (a ?mission= link starts before Puff's bubble is wired in), held for fast-forward
+    await b.eval('SL.game.startMission("m1", { coop: false }); SL.debug.hold = true');
+    await tap(W / 2, H * 0.6);
+    // fast-forward to the black hole (fast-forward skips the memory itself), then let the real-time loop open it
+    for (let t = 0; t < 120 && (await b.eval('SL.puffStory.state')) === 'aboard'; t += 0.5) await b.eval('SL.debug.sim(0.5)');
+    await b.eval('SL.debug.hold = false');
+    if (!(await waitFor('SL.ui.current === "puff" && SL.game.pauseReason === "story"', 20000))) {
+      return 'Puff\'s memory never opened (' + (await b.eval('JSON.stringify({ ps: SL.puffStory.state, ui: SL.ui.current, reason: SL.game.pauseReason })')) + ')';
+    }
+    await tap(W / 2, H * 0.6);
+    await someFrames();
+    const shown = await missionTouchButtons();
+    return shown === '[]' ? '' : 'mission touch buttons ' + shown + ' are on screen during Puff\'s memory';
   }],
 ];
 
