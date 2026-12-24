@@ -2,9 +2,16 @@ name: Smoke tests
 
 on:
   pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
+
+# A newer push to a pull request cancels the run it replaces; every commit on main keeps its own run.
+concurrency:
+  group: smoke-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   smoke:

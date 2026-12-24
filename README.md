@@ -170,9 +170,9 @@ python3 tools/build.py --no-publish
 node tools/smoke.mjs --no-shots
 ```
 
-The same smoke suite runs automatically for pull requests. It covers each mission in solo and co-op and checks
-mission completion, bounded entity counts, and browser errors, and it presses the pause controls with real touch,
-keyboard and gamepad input. Its flags are listed at the top of `tools/smoke.mjs`.
+The same smoke suite runs automatically for pull requests and for every push to `main`. It covers each mission in
+solo and co-op and checks mission completion, bounded entity counts, and browser errors, and it presses the pause
+controls with real touch, keyboard and gamepad input. Its flags are listed at the top of `tools/smoke.mjs`.
 The tools look for Chrome at its default Windows path; elsewhere set `CHROME=/path/to/chrome`.
 
 **Developer panel:** press the `` ` `` (backquote) key in the game, or add `?dev=1` to the URL (that also adds a DEV
