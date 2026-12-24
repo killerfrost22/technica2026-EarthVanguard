@@ -546,16 +546,27 @@ body {
 
 .sl-ui-title {
   justify-content: flex-start;
+  padding-top: calc(22 * var(--u));
   padding-bottom: calc(9 * var(--u));
 }
-/* the space above the title (22u with the padding and gap) gives way first when larger text needs the room */
-.sl-ui-title::before { content: ""; flex: 0 1 calc(13 * var(--u)); }
 .sl-ui-title__head { display: flex; flex-direction: column; align-items: center; gap: calc(2.4 * var(--u)); }
 .sl-ui-title .sl-title { font-size: calc(13 * var(--u)); }
 .sl-ui-title__tag { margin: 0; max-width: calc(70 * var(--u)); font-size: calc(3.9 * var(--f)); line-height: 1.35; color: var(--sl-text-dim); text-wrap: balance; }
 .sl-ui-title__btns { width: calc(62 * var(--u)); margin-top: auto; }
-/* never under 44 px tall, the touch-target minimum, however small the phone */
-.sl-ui-title__btns .sl-btn { min-height: max(44px, calc(11.5 * var(--u))); }
+/* menu buttons are never under 44 px tall, the touch-target minimum, however small the phone */
+.sl-ui-title__btns .sl-btn, .sl-ui-panel .sl-btn { min-height: max(44px, calc(11.5 * var(--u))); }
+.sl-ui-panel .sl-btn--small { min-height: max(44px, calc(8 * var(--u))); }
+/* except where a landscape phone is too short for the list at 44 px (Mission failed, Missions): those keep their
+   scaled size rather than scroll further */
+.sl-land :is(.sl-ui-failed, .sl-ui-missions) .sl-ui-panel .sl-btn { min-height: calc(11.5 * var(--u)); }
+/* portrait, touch buttons up: the pause menu centres in the space above the touch stack (6u + BOMB 17u + SKILL 13u,
+   two 3u gaps, 2u, Pause and 2u clearance), so it never covers the Resume button */
+:root:not(.sl-land) .sl-touch:not([hidden]) ~ .sl-ui-pause { padding-bottom: calc(46 * var(--u) + max(44px, calc(10 * var(--u)))); }
+/* tight: a portrait box too short for one column of 44 px buttons and the hint (small phones, larger text, the
+   Missions button) gets two columns, as in landscape; 20_ui.js sets it only when one column would not fit */
+.sl-ui-title.is-tight .sl-ui-title__btns { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+.sl-ui-title.is-tight .sl-ui-title__btns .sl-btn { min-width: 0; padding-inline: calc(2.4 * var(--u)); }
+.sl-ui-title.is-tight .sl-ui-title__btns > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 .sl-ui-title__hint { margin: 0; font-size: calc(3 * var(--f)); color: var(--sl-text-faint); letter-spacing: 0.02em; }
 
 .sl-ui-panel {
@@ -732,7 +743,6 @@ body {
   padding: calc(6 * var(--u)) calc(10 * var(--u));
   gap: calc(4 * var(--u));
 }
-.sl-land .sl-ui-title::before { content: none; }
 .sl-land .sl-ui-title__head,
 .sl-land .sl-ui-title__btns,
 .sl-land .sl-ui-title__hint { width: calc(124 * var(--u)); }
@@ -33935,33 +33945,58 @@ body {
     onShow(root) {
       // keep the idle jet in the gap above the buttons as the layout changes (text size, fonts, window size, turning
       // the phone); a frame later, once the renderer has resized
-      const place = () => requestAnimationFrame(() => placeTitleJet(root));
+      const place = () => requestAnimationFrame(() => {
+        if (!root.isConnected) return;
+        fitTitle(root);
+        placeTitleJet(root);
+      });
       place();
       const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null;
       if (ro) ro.observe(root.querySelector('.sl-ui-title__head'));
       window.addEventListener('resize', place);
+      // the screen slides in (sl-ui-in), so measure again where it comes to rest
+      root.addEventListener('animationend', place);
       const offOrient = SL.bus.on('orient', place);
       root.unplace = () => {
         if (ro) ro.disconnect();
         window.removeEventListener('resize', place);
+        root.removeEventListener('animationend', place);
         offOrient();
       };
     },
-    onHide(root) { if (root.unplace) root.unplace(); },
+    onHide(root) {
+      if (root.unplace) root.unplace();
+      // a jet parked off screen (placeTitleJet) comes back for the screens behind the title (Missions)
+      const m = SL.game && SL.game.menuScene;
+      if (m && m.y < 0) m.y = SL.H * 0.5;
+    },
   });
+  /** Portrait title: when one column of buttons would push the hint into the bottom margin (small phones, larger
+      text, the Missions button), the buttons go to two columns (.is-tight). Measured on the one-column layout each
+      time, in the same frame, so it never flickers between the two. */
+  function fitTitle(root) {
+    root.classList.remove('is-tight');
+    if (SL.render && SL.render.land) return;
+    const hint = root.querySelector('.sl-ui-title__hint');
+    if (!hint) return;
+    const box = root.getBoundingClientRect();
+    if (hint.getBoundingClientRect().bottom > box.bottom - parseFloat(getComputedStyle(root).paddingBottom) / 2) {
+      root.classList.add('is-tight');
+    }
+  }
   /** Portrait title: the attract-scene jet flies in the gap between the tagline and the buttons rather than behind them,
-      or above the title when larger text closes that gap. */
+      or above the title when larger text closes that gap. With room in neither, it waits off screen. */
   function placeTitleJet(root) {
     const m = SL.game && SL.game.menuScene, R = SL.render;
     if (!m || !m.player || !R || R.land || !R.toLogical) return;
     const head = root.querySelector('.sl-ui-title__head'), tag = root.querySelector('.sl-ui-title__tag');
     const btns = root.querySelector('.sl-ui-title__btns');
     if (!head || !tag || !btns) return;
-    const need = 100 * (R.cssH || SL.H) / SL.H; // the jet and its plume, in CSS px
+    const need = 120 * (R.cssH || SL.H) / SL.H; // the jet and its plume (100) plus its idle bob (\u00b110), in CSS px
     const a = tag.getBoundingClientRect().bottom, b = btns.getBoundingClientRect().top;
     const top = R.top || 0, h0 = head.getBoundingClientRect().top;
     const y = b - a >= need ? (a + b) / 2 : h0 - top >= need ? (top + h0) / 2 : null;
-    m.y = y != null ? R.toLogical(0, y).y : SL.H * 0.5;
+    m.y = y != null ? R.toLogical(0, y).y : -SL.H;
   }
 
   // Mission select: every main mission in order, locked ones disabled until the one before is cleared.
