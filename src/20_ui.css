@@ -18,9 +18,10 @@
 /* menu buttons are never under 44 px tall, the touch-target minimum, however small the phone */
 .sl-ui-title__btns .sl-btn, .sl-ui-panel .sl-btn { min-height: max(44px, calc(11.5 * var(--u))); }
 .sl-ui-panel .sl-btn--small { min-height: max(44px, calc(8 * var(--u))); }
-/* except where a landscape phone is too short for the list at 44 px (Mission failed, Missions): those keep their
-   scaled size rather than scroll further */
+/* except where a landscape phone is too short for the panel at 44 px (Mission failed, Missions, and Mission complete
+   with its one-time unlock note): those keep their scaled size rather than scroll further */
 .sl-land :is(.sl-ui-failed, .sl-ui-missions) .sl-ui-panel .sl-btn { min-height: calc(11.5 * var(--u)); }
+.sl-land .sl-ui-results .sl-ui-panel .sl-btn--small { min-height: calc(8 * var(--u)); }
 /* portrait, touch buttons up: the pause menu centres in the space above the touch stack (6u + BOMB 17u + SKILL 13u,
    two 3u gaps, 2u, Pause and 2u clearance), so it never covers the Resume button */
 :root:not(.sl-land) .sl-touch:not([hidden]) ~ .sl-ui-pause { padding-bottom: calc(46 * var(--u) + max(44px, calc(10 * var(--u)))); }

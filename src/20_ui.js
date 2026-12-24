@@ -195,17 +195,22 @@
     },
   });
   /** Portrait title: when one column of buttons would push the hint into the bottom margin (small phones, larger
-      text, the Missions button), the buttons go to two columns (.is-tight). Measured on the one-column layout each
-      time, in the same frame, so it never flickers between the two. */
+      text, the Missions button), the buttons go to two columns (.is-tight). Decided for the largest text size and its
+      label, so cycling Text size never moves the buttons from under the finger. Measured on the one-column layout in
+      the same frame, so it never flickers between the two. */
   function fitTitle(root) {
     root.classList.remove('is-tight');
     if (SL.render && SL.render.land) return;
-    const hint = root.querySelector('.sl-ui-title__hint');
-    if (!hint) return;
+    const hint = root.querySelector('.sl-ui-title__hint'), text = root.querySelector('.sl-ui-title__text');
+    if (!hint || !text) return;
+    const big = TEXT_SIZES[TEXT_SIZES.length - 1], label = text.textContent;
+    root.style.setProperty('--f', 'calc(var(--u) * ' + big[0] + ')');
+    text.textContent = 'Text size: ' + big[1];
     const box = root.getBoundingClientRect();
-    if (hint.getBoundingClientRect().bottom > box.bottom - parseFloat(getComputedStyle(root).paddingBottom) / 2) {
-      root.classList.add('is-tight');
-    }
+    const tight = hint.getBoundingClientRect().bottom > box.bottom - parseFloat(getComputedStyle(root).paddingBottom) / 2;
+    root.style.removeProperty('--f');
+    text.textContent = label;
+    if (tight) root.classList.add('is-tight');
   }
   /** Portrait title: the attract-scene jet flies in the gap between the tagline and the buttons rather than behind them,
       or above the title when larger text closes that gap. With room in neither, it waits off screen. */
