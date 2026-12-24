@@ -8,9 +8,10 @@ on:
 permissions:
   contents: read
 
-# A newer push to a pull request cancels the run it replaces; every commit on main keeps its own run.
+# A newer push to a pull request cancels that pull request's older run. Each push to main gets a group of its own (its
+# commit), so main runs are never queued behind, or cancelled by, a later push.
 concurrency:
-  group: smoke-${{ github.ref }}
+  group: smoke-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
