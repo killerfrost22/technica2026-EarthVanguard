@@ -6,7 +6,9 @@
    per-player state once per frame. mx/my and dragX/dragY are in world (logical) directions: in landscape
    (SL.render.land) the screen is the world turned a quarter turn, so screen right = world up (-y) and screen down =
    world +x. sx/sy keep the raw screen-direction axes for screens that draw in screen space (Puff's Ocean). Calls SL.audio.unlock() on the first gestures and pauses missions on
-   window blur or a hidden tab. */
+   window blur or a hidden tab. Enter or Space that activates a focused button reaches menus only, never the players (so
+   co-op P2's Enter doesn't also drop a bomb as Resume closes the pause menu). press(i, 'pause') also raises menu.pause,
+   as Escape does, so the touch Pause button works in missions, Echo and Puff's Ocean alike. */
 (function (SL) {
   'use strict';
 
@@ -125,7 +127,10 @@
 
       for (let i = 0; i < 2; i++) {
         const q = queued[i];
-        for (let j = 0; j < q.length; j++) P[i][q[j]] = true;
+        for (let j = 0; j < q.length; j++) {
+          P[i][q[j]] = true;
+          if (q[j] === 'pause') { m.pause = true; m.any = true; }
+        }
         q.length = 0;
       }
       for (let i = 0; i < 2; i++) {
@@ -146,7 +151,7 @@
       p.any = !!(p.mx || p.my || p.dragX || p.dragY || p.fire || p.focus || p.bomb || p.skill || p.pause);
     },
 
-    /** Queues a pressed-this-frame edge ('bomb' | 'skill' | 'pause') for the next update. */
+    /** Queues a pressed-this-frame edge ('bomb' | 'skill' | 'pause') for the next update; 'pause' also sets menu.pause. */
     press(i, action) {
       if ((i !== 0 && i !== 1) || (action !== 'bomb' && action !== 'skill' && action !== 'pause')) return;
       queued[i].push(action);
@@ -292,7 +297,9 @@
     if (PREVENT.has(code) && !isControl(e.target)) e.preventDefault();
     I.lastDevice = 'keyboard';
     if (!e.repeat) {
-      if (!held.has(code)) downs.push(code);
+      // Enter / Space on a focused button presses that button; it is not also a game press (co-op P2's Enter bomb)
+      const activates = (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') && !!(e.target && e.target.closest && e.target.closest('button'));
+      if (!held.has(code) && !activates) downs.push(code);
       held.add(code);
     }
     menuDowns.push(code);

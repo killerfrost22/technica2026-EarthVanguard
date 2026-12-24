@@ -96,13 +96,15 @@ running with only the failing hook disabled.
   with 0.38 s / 0.11 s auto-repeat). Keys: WASD/arrows, Enter/NumpadEnter/Space confirm, Escape/Backspace back,
   Escape/P pause.
 - `update()` once per frame (the loop and `sim` call it), `inject(i, partial)` (overrides fields this frame),
-  `press(i, 'bomb'|'skill'|'pause')` (edge on the next update; touch buttons), `setCoop(bool)`, `lastDevice`
+  `press(i, 'bomb'|'skill'|'pause')` (edge on the next update; touch buttons; `'pause'` also sets `menu.pause`),
+  `setCoop(bool)`, `lastDevice`
   (`'keyboard'|'mouse'|'touch'|'gamepad'`), `padFor = [p1PadIndex, p2PadIndex]` (-1 = none).
   **(ext)** `coop`, `autoPads` (true: padFor is recomputed per frame by the 6.3 rules), `forceAutoFire` (true while
   the last device is touch), `gamepads` (connected count), `dragging`, `isHeld(code)`, `reset()`, `maps`.
 - Bindings exactly as ARCHITECTURE 6.3. Touch: drag anywhere on `#game` except controls (`button, a, input, select,
   textarea, label, [tabindex], .sl-interactive`); once a TouchEvent is seen, pointer events of type touch are ignored.
   When the dragging finger lifts while another finger is still down on the playfield, that finger takes over the drag.
+  Enter or Space that activates a focused button stays a menu press: it is never a player edge (co-op P2's Enter bomb).
   Mouse: left-drag moves, right-click = bomb, context menu suppressed on `#game`. First keydown/pointerdown/touch
   calls `SL.audio.unlock()`. Window blur / hidden tab pause a running mission (`SL.game.pause('blur')`).
 

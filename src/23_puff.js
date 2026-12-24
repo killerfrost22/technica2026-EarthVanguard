@@ -1902,6 +1902,7 @@
       tickFlow(dt);
       if (G.state !== 'paused') step(dt);
       render();
+      syncPauseButton();
     } catch (err) {
       U.warnOnce('puff-frame', '[SL.puff] frame threw:', err);
     }
@@ -1912,7 +1913,14 @@
     tickFlow(dt);
     if (G.state !== 'paused') step(dt);
     render();
+    syncPauseButton();
   };
+
+  /** The touch Pause button shows during a swim on touch screens (keyboards and pads have Escape and Start). */
+  function syncPauseButton() {
+    const b = ui && ui.pause, show = G.state === 'play' && SL.input.lastDevice === 'touch';
+    if (b && b.hidden === show) b.hidden = !show;
+  }
 
   function tickFlow(dt) {
     if (G.state === 'calib' && calib) {
@@ -2307,7 +2315,10 @@
       canvas.setAttribute('aria-label', 'Puff\'s Ocean: Puff the pufferfish swimming through ocean pollution');
       canvas.setAttribute('role', 'img');
       root.appendChild(canvas);
-      ui = { root, canvas, ctx: canvas.getContext('2d'), panel: null, meter: null };
+      ui = { root, canvas, ctx: canvas.getContext('2d'), panel: null, meter: null, pause: SL.ui.pauseButton() };
+      ui.pause.classList.add('sl-touch-pause');
+      ui.pause.hidden = true;
+      root.appendChild(ui.pause);
       const down = (e) => {
         if (e.target !== canvas) return;
         if (G.bot && G.state === 'play') { showPause(); e.preventDefault(); return; }

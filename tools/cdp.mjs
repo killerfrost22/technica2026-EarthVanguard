@@ -45,7 +45,10 @@ export async function launch({ width = 720, height = 1280, gpu = 'default', unca
   // Extra Chrome switches, space separated (for example "--disable-frame-rate-limit --disable-gpu-vsync").
   if (process.env.CHROME_ARGS) args.push(...process.env.CHROME_ARGS.split(/\s+/).filter(Boolean));
   args.push('about:blank');
-  const proc = spawn(CHROME, args, { stdio: 'ignore' });
+  // Chrome's stderr is kept (last 4 KB) so a launch that fails says why.
+  const proc = spawn(CHROME, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+  let stderr = '';
+  proc.stderr.on('data', (d) => { stderr = (stderr + d).slice(-4000); });
   let wsUrl;
   for (let i = 0; i < 150 && !wsUrl; i++) {
     try {
@@ -55,7 +58,10 @@ export async function launch({ width = 720, height = 1280, gpu = 'default', unca
     } catch {}
     if (!wsUrl) await sleep(100);
   }
-  if (!wsUrl) { proc.kill(); throw new Error('Chrome did not start (no DevTools endpoint)'); }
+  if (!wsUrl) {
+    proc.kill();
+    throw new Error(`Chrome did not start (no DevTools endpoint)${stderr.trim() ? `. Chrome said:\n${stderr.trim()}` : ''}`);
+  }
   const ws = new WebSocket(wsUrl);
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error('DevTools socket failed')); });
   let nextId = 0;

@@ -5,10 +5,13 @@
 // exceptions, bounded entity counts, finite player positions, the director reaching the boss, the boss defeated
 // within 240 s of sim time after it appears, and mission completion. Screenshots go to shots/smoke/
 // (<mission>_<mode>_10s, _60s, _boss, _results). Prints a table; exits 1 when anything failed.
-// The in-page suite (?test=smoke, window.__TEST__) runs first unless --no-suite.
+// The in-page suite (?test=smoke, window.__TEST__) runs first unless --no-suite. Then the controls checks (unless
+// --no-controls) drive the real-time game with real key, touch and gamepad input: the touch Pause button in a mission,
+// Echo and Puff's Ocean (and Echo's clear of its title and exit), gamepad A and co-op Enter on Resume not dropping a
+// bomb but still bombing in play, the touch buttons gone in the fly-out and Puff's memory, and the page's inline icon.
 //
 // Options: --page dist/earthvanguard.html  --only m1,s2  --modes solo,coop  --chunk 2 (sim seconds per eval)
-//          --max 900 (sim seconds allowed to reach the boss)  --boss-time 240  --no-suite  --no-shots
+//          --max 900 (sim seconds allowed to reach the boss)  --boss-time 240  --no-suite  --no-controls  --no-shots
 //          --limits enemies=150,ebullets=1000  --gpu default|swiftshader  --size 720x1280
 import { launch } from './cdp.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -90,6 +93,233 @@ if (!flag('no-suite')) {
   if (errs.length) { row.status = 'FAIL'; row.notes.push(...errs.slice(0, 5)); }
   if (row.status !== 'PASS') failed = true;
   rows.push(row);
+}
+
+// ---------------------------------------------------------------- controls (real input, real-time loop)
+async function waitFor(expr, ms = 5000) {
+  for (let i = 0; i < ms / 50; i++) {
+    try { if (await b.eval(expr)) return true; } catch {}
+    await sleep(50);
+  }
+  return false;
+}
+/** Centre and size of the first visible element matching sel, or null. */
+async function visibleRect(sel) {
+  return b.eval(`(() => {
+    const e = Array.from(document.querySelectorAll(${JSON.stringify(sel)})).find((n) => !n.closest('[hidden]') && n.getClientRects().length);
+    if (!e) return null;
+    const r = e.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height };
+  })()`);
+}
+async function tap(x, y) {
+  await b.touch('touchStart', x, y);
+  await sleep(60);
+  await b.touch('touchEnd');
+}
+/** Taps the middle of the screen (the game now counts touch as the last device), then taps the Pause button. */
+async function touchPause(sel) {
+  await tap(W / 2, H * 0.6);
+  let r = null;
+  for (let i = 0; i < 100 && !r; i++) { r = await visibleRect(sel); if (!r) await sleep(50); }
+  if (!r) return 'Pause button never showed after a tap';
+  if (r.w < 44 || r.h < 44) return 'Pause button is ' + Math.round(r.w) + 'x' + Math.round(r.h) + ' px (under 44)';
+  await tap(r.x, r.y);
+  return r;
+}
+// gamepad: a fake standard pad that pollPads() reads every frame
+const PAD_JS = `(() => {
+  const pad = { id: 'smoke pad', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0],
+    buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+  navigator.getGamepads = () => [pad, null, null, null];
+  window.__padSet = (i, on) => { pad.buttons[i] = { pressed: on, value: on ? 1 : 0 }; };
+})()`;
+/** Holds pad button i until expr is true (pads are sampled once a frame, and SwiftShader frames can be slow). */
+async function padPress(i, expr) {
+  await b.eval(`__padSet(${i}, true)`);
+  const ok = await waitFor(expr, 8000);
+  await b.eval(`__padSet(${i}, false)`);
+  return ok;
+}
+const bombs = () => b.eval('JSON.stringify(SL.world.players.map((p) => p.bombs))');
+// a bomb only goes off once the jets are flying (not during the launch), so the checks wait for that first
+const flying = () => waitFor('SL.world.players.length && SL.world.players.every((p) => p.control && !p.outro && p.alive)', 15000);
+/** Lets the real-time loop run for `s` seconds of its clock (at least 8 frames by default). */
+async function someFrames(s = 0.25) {
+  const t = await b.eval('SL.time.real');
+  return waitFor('SL.time.real > ' + (t + s), 15000);
+}
+/** Waits until player i's bomb count drops by one (a bomb went off), then returns the counts after a few frames. */
+async function bombDrop(i, before) {
+  await waitFor(`SL.world.players[${i}].bombs < ${JSON.parse(before)[i]}`, 8000);
+  await someFrames();
+  return bombs();
+}
+/** The mission's own touch buttons that are on screen now (not Echo's or Puff's Pause). */
+const missionTouchButtons = () => b.eval(`JSON.stringify(Array.from(document.querySelectorAll('.sl-touch .sl-touch-btn'))
+  .filter((e) => !e.closest('[hidden]') && e.getClientRects().length).map((e) => e.getAttribute('aria-label')))`);
+
+const CONTROLS = [
+  ['page icon', 'mute=1', async () => {
+    const href = await b.eval('(document.querySelector(\'link[rel~="icon"]\') || {}).href || ""');
+    // an icon inside the page: otherwise every visit to earthvanguard.us/play/ asks for a /favicon.ico that is not there
+    return href.startsWith('data:image/') ? '' : 'no inline icon (href "' + href.slice(0, 40) + '")';
+  }],
+  ['touch pause: mission', 'mission=m1&mute=1&seed=7&god=1', async () => {
+    const r = await touchPause('.sl-touch-btn--pause');
+    if (typeof r === 'string') return r;
+    if (!(await waitFor('SL.game.paused && SL.ui.current === "pause"'))) return 'tapping Pause did not pause the mission';
+    // while paused the same button resumes, and its name says so
+    const name = await b.eval('document.querySelector(".sl-touch .sl-touch-btn--pause").getAttribute("aria-label")');
+    if (name !== 'Resume') return 'while paused the button is named "' + name + '", not "Resume"';
+    await tap(r.x, r.y);
+    if (!(await waitFor('!SL.game.paused && !SL.ui.current'))) return 'tapping Pause again did not resume';
+    // a click with no pointer (screen readers, Voice Control) pauses too
+    await b.eval('document.querySelector(".sl-touch .sl-touch-btn--pause").click()');
+    return (await waitFor('SL.game.paused && SL.ui.current === "pause"')) ? '' : 'an assistive click (element.click()) did not pause';
+  }],
+  ['touch pause: Echo', 'screen=echo&echo=play&sector=0&mute=1', async () => {
+    const r = await touchPause('.sl-echo .sl-touch-pause');
+    if (typeof r === 'string') return r;
+    return (await waitFor('SL.echo.state === "paused"')) ? '' : 'tapping Pause did not pause Echo (state ' + (await b.eval('SL.echo.state')) + ')';
+  }],
+  // A small phone (320 x 568, where the 44 px minimum makes the button largest against the floor), Extra-large text,
+  // the floor with the longest name, the player standing below the exit: the Pause button must cover neither the floor
+  // title nor the exit hatch (a tap meant for the hatch would pause).
+  ['Echo pause: clear of title and exit', 'screen=echo&echo=play&sector=2&mute=1', async () => {
+    const ts = await b.eval('SL.save.settings.textScale');
+    await b.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 568, deviceScaleFactor: 1, mobile: false });
+    await b.eval('SL.save.settings.textScale = 1.5; SL.bus.emit("settingsChanged", { key: "textScale" })');
+    try {
+      await someFrames();
+      await tap(160, 340);
+      await b.eval(`(() => {
+        const R = SL.echo.run;
+        R.grid.forEach((row, y) => { const x = Array.from(row).indexOf('X'); if (x >= 0) { R.px = (x + 0.5) * 64; R.py = (y + 2.5) * 64; } });
+        // record where the floor title ("B1 · ...") is drawn, in CSS px
+        const fill = CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText = function (str, x, y, mw) {
+          if (/^B\\d · /.test(str) && this.canvas.isConnected) {
+            const m = this.measureText(str), t = this.getTransform(), r = this.canvas.getBoundingClientRect();
+            const sx = r.width / this.canvas.width, sy = r.height / this.canvas.height;
+            const at = (px, py) => [r.left + (t.a * px + t.c * py + t.e) * sx, r.top + (t.b * px + t.d * py + t.f) * sy];
+            const a = at(x - m.actualBoundingBoxLeft, y - m.actualBoundingBoxAscent), z = at(x + m.actualBoundingBoxRight, y + m.actualBoundingBoxDescent);
+            window.__floorTitle = { text: str, box: [a[0], a[1], z[0], z[1]] };
+          }
+          return fill.call(this, str, x, y, mw);
+        };
+      })()`);
+      await someFrames(1.5); // the camera eases onto her
+      const g = JSON.parse(await b.eval(`JSON.stringify((() => {
+        const R = SL.echo.run, c = document.querySelector('.sl-echo canvas').getBoundingClientRect();
+        const btn = document.querySelector('.sl-echo .sl-touch-pause');
+        if (btn.hidden || SL.echo.state !== 'play') return { err: 'Pause button hidden or not playing (' + SL.echo.state + ')' };
+        const p = btn.getBoundingClientRect(), sx = c.width / SL.render.vw, sy = c.height / SL.render.vh;
+        let ex = -1, ey = -1;
+        R.grid.forEach((row, y) => { const x = Array.from(row).indexOf('X'); if (x >= 0) { ex = x; ey = y; } });
+        const hx = c.left + ((ex + 0.5) * 64 - Math.round(R.cam.x)) * sx, hy = c.top + ((ey + 0.5) * 64 - Math.round(R.cam.y)) * sy;
+        const f = window.__floorTitle || { text: '', box: [0, 0, 0, 0] };
+        return { pause: [p.left, p.top, p.right, p.bottom], hatch: [hx - 32 * sx, hy - 32 * sy, hx + 32 * sx, hy + 32 * sy], title: f.box, text: f.text };
+      })())`));
+      if (g.err) return g.err;
+      const hit = (a, z) => a[0] < z[2] && z[0] < a[2] && a[1] < z[3] && z[1] < a[3];
+      const px = (a) => a.map(Math.round).join(',');
+      if (!g.text) return 'the floor title was never drawn';
+      const bad = [];
+      if (hit(g.pause, g.title)) bad.push('the floor title "' + g.text + '" [' + px(g.title) + ']');
+      if (hit(g.pause, g.hatch)) bad.push('the exit hatch [' + px(g.hatch) + ']');
+      return bad.length ? 'Pause [' + px(g.pause) + '] covers ' + bad.join(' and ') : '';
+    } finally {
+      await b.eval('SL.save.settings.textScale = ' + JSON.stringify(ts) + '; SL.bus.emit("settingsChanged", { key: "textScale" })');
+      await b.send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
+    }
+  }],
+  ['touch pause: Puff', 'save=mid&screen=puff&puff=play&mute=1', async () => {
+    const r = await touchPause('.sl-puff .sl-touch-pause');
+    if (typeof r === 'string') return r;
+    return (await waitFor('SL.puff.state === "paused"')) ? '' : 'tapping Pause did not pause Puff\'s Ocean (state ' + (await b.eval('SL.puff.state')) + ')';
+  }],
+  ['gamepad: A on Resume', 'mission=m1&mute=1&seed=7&god=1', async () => {
+    await b.eval(PAD_JS);
+    if (!(await flying())) return 'the jet never took control';
+    const before = await bombs();
+    if (!(await padPress(9, 'SL.game.paused && document.activeElement && document.activeElement.textContent === "Resume"'))) return 'Start did not open the pause menu on Resume';
+    if (!(await padPress(0, '!SL.game.paused'))) return 'A did not resume';
+    await someFrames();
+    const after = await bombs();
+    if (after !== before) return 'resuming with A dropped a bomb (bombs ' + before + ' -> ' + after + ')';
+    // and A in play still drops exactly one bomb
+    await padPress(0, `SL.world.players[0].bombs < ${JSON.parse(after)[0]}`);
+    const fired = await bombDrop(0, after);
+    return JSON.parse(fired)[0] === JSON.parse(after)[0] - 1 ? '' : 'A in play: bombs ' + after + ' -> ' + fired + ' (expected one fewer)';
+  }],
+  ['keyboard: co-op Enter on Resume', 'mission=m1&mute=1&seed=7&god=1&coop=1', async () => {
+    if (!(await flying())) return 'the jets never took control';
+    const before = await bombs();
+    await b.key('Escape');
+    if (!(await waitFor('SL.game.paused && document.activeElement && document.activeElement.textContent === "Resume"'))) return 'Escape did not open the pause menu on Resume';
+    await b.key('Enter');
+    if (!(await waitFor('!SL.game.paused'))) return 'Enter did not resume';
+    await someFrames();
+    const after = await bombs();
+    if (after !== before) return 'resuming with Enter dropped player 2\'s bomb (bombs ' + before + ' -> ' + after + ')';
+    // and Enter in play still drops exactly one of player 2's bombs (and none of player 1's)
+    await b.key('Enter');
+    const fired = await bombDrop(1, after);
+    const [a1, a2] = JSON.parse(after), [f1, f2] = JSON.parse(fired);
+    return f1 === a1 && f2 === a2 - 1 ? '' : 'Enter in play: bombs ' + after + ' -> ' + fired + ' (expected player 2 one fewer)';
+  }],
+  // In the fly-out after the boss the jets fly themselves: the touch buttons go away (Pause would do nothing there).
+  ['touch: buttons during the fly-out', 'mission=test&mute=1&seed=7&god=1&autopilot=1&hold=1', async () => {
+    await tap(W / 2, H * 0.6);
+    await someFrames();
+    if ((await missionTouchButtons()) === '[]') return 'the touch buttons never showed in play';
+    for (let t = 0; t < 600 && !(await b.eval('!!SL.game.outro')); t += 0.5) await b.eval('SL.debug.sim(0.5)');
+    if (!(await b.eval('!!SL.game.outro'))) return 'the mission never reached its fly-out';
+    await b.eval('SL.debug.hold = false');
+    await tap(W / 2, H * 0.6);
+    await someFrames();
+    const shown = await missionTouchButtons();
+    return shown === '[]' ? '' : 'touch buttons ' + shown + ' are on screen during the fly-out';
+  }],
+  // Puff's memory (Mission 1's black hole) pauses the mission for the story and runs Puff's Ocean over it with its own
+  // Pause; the mission's PAUSE / SKILL / BOMB must stay hidden there, or a tap on them pauses or bombs underneath.
+  ['touch: buttons during Puff\'s memory', 'mute=1&seed=7&god=1', async () => {
+    // started the way Start does (a ?mission= link starts before Puff's bubble is wired in), held for fast-forward
+    await b.eval('SL.game.startMission("m1", { coop: false }); SL.debug.hold = true');
+    await tap(W / 2, H * 0.6);
+    // fast-forward to the black hole (fast-forward skips the memory itself), then let the real-time loop open it
+    for (let t = 0; t < 120 && (await b.eval('SL.puffStory.state')) === 'aboard'; t += 0.5) await b.eval('SL.debug.sim(0.5)');
+    await b.eval('SL.debug.hold = false');
+    if (!(await waitFor('SL.ui.current === "puff" && SL.game.pauseReason === "story"', 20000))) {
+      return 'Puff\'s memory never opened (' + (await b.eval('JSON.stringify({ ps: SL.puffStory.state, ui: SL.ui.current, reason: SL.game.pauseReason })')) + ')';
+    }
+    await tap(W / 2, H * 0.6);
+    await someFrames();
+    const shown = await missionTouchButtons();
+    return shown === '[]' ? '' : 'mission touch buttons ' + shown + ' are on screen during Puff\'s memory';
+  }],
+];
+
+if (!flag('no-controls')) {
+  await b.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
+  for (const [name, query, run] of CONTROLS) {
+    const from = b.logs.length;
+    const row = { mission: 'controls', mode: name, status: 'FAIL', notes: [] };
+    rows.push(row);
+    if (!(await load(query))) row.notes.push('page did not boot');
+    else {
+      let problem;
+      try { problem = await run(); } catch (e) { problem = 'threw: ' + e.message; }
+      if (problem) row.notes.push(problem);
+    }
+    const errs = newErrors(from);
+    row.errors = errs.length;
+    row.notes.push(...errs.slice(0, 5));
+    row.status = row.notes.length ? 'FAIL' : 'PASS';
+    if (row.status !== 'PASS') failed = true;
+  }
+  await b.send('Emulation.setTouchEmulationEnabled', { enabled: false });
 }
 
 // ---------------------------------------------------------------- missions

@@ -57,6 +57,8 @@ Firing is automatic. Hold Fire to keep shooting when auto-fire is off.
 | Pause | Esc or P | Esc or P | Esc or P | Start |
 
 On touch screens, drag anywhere to move. The jet follows your finger's motion, so your thumb never covers it.
+The Pause button (two bars, above SKILL and BOMB) pauses the mission and turns into a Resume button while paused.
+Echo shows it at the top left under the keycard, Puff's Ocean at the top centre.
 
 **Landscape or portrait.** On a wide screen (a laptop, or a phone turned sideways) the game plays as a side-scroller:
 your jet flies right and enemies come from the right, and the arrow keys and stick follow the screen. On a tall
@@ -70,7 +72,7 @@ screen it plays as a vertical shooter. It switches automatically when the window
 | Move | WASD or arrow keys | Drag / left stick |
 | Echo (light up the walls) | Space, Z or J | Tap / A, X, B or RT |
 | Sneak (half speed) | Shift | LB / RB |
-| Pause | Esc or P | Start |
+| Pause | Esc or P | Pause button / Start |
 
 ### Puff's Ocean
 
@@ -78,7 +80,7 @@ screen it plays as a vertical shooter. It switches automatically when the window
 |---|---|---|
 | Puff up and float | Get loud: "ahh", a hum, a whistle | Hold Space, Up or W, hold the screen, or hold the right trigger |
 | Shrink and sink | Go quiet | Let go (Down or S sinks faster) |
-| Pause | Esc or P | Esc or P |
+| Pause | Esc or P | Esc or P, or the Pause button on touch |
 
 Before a voice run, Puff tunes itself to *your* voice: 2 seconds of quiet, then your loudest comfortable
 sound. A soft hum plays as well as a scream. In voice mode the game is hands-free: make a sound to start, and
@@ -169,7 +171,8 @@ node tools/smoke.mjs --no-shots
 ```
 
 The same smoke suite runs automatically for pull requests. It covers each mission in solo and co-op and checks
-mission completion, bounded entity counts, and browser errors. Its flags are listed at the top of `tools/smoke.mjs`.
+mission completion, bounded entity counts, and browser errors, and it presses the pause controls with real touch,
+keyboard and gamepad input. Its flags are listed at the top of `tools/smoke.mjs`.
 The tools look for Chrome at its default Windows path; elsewhere set `CHROME=/path/to/chrome`.
 
 **Developer panel:** press the `` ` `` (backquote) key in the game, or add `?dev=1` to the URL (that also adds a DEV
