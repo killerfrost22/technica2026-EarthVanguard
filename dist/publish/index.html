@@ -556,9 +556,10 @@ body {
 /* menu buttons are never under 44 px tall, the touch-target minimum, however small the phone */
 .sl-ui-title__btns .sl-btn, .sl-ui-panel .sl-btn { min-height: max(44px, calc(11.5 * var(--u))); }
 .sl-ui-panel .sl-btn--small { min-height: max(44px, calc(8 * var(--u))); }
-/* except where a landscape phone is too short for the list at 44 px (Mission failed, Missions): those keep their
-   scaled size rather than scroll further */
+/* except where a landscape phone is too short for the panel at 44 px (Mission failed, Missions, and Mission complete
+   with its one-time unlock note): those keep their scaled size rather than scroll further */
 .sl-land :is(.sl-ui-failed, .sl-ui-missions) .sl-ui-panel .sl-btn { min-height: calc(11.5 * var(--u)); }
+.sl-land .sl-ui-results .sl-ui-panel .sl-btn--small { min-height: calc(8 * var(--u)); }
 /* portrait, touch buttons up: the pause menu centres in the space above the touch stack (6u + BOMB 17u + SKILL 13u,
    two 3u gaps, 2u, Pause and 2u clearance), so it never covers the Resume button */
 :root:not(.sl-land) .sl-touch:not([hidden]) ~ .sl-ui-pause { padding-bottom: calc(46 * var(--u) + max(44px, calc(10 * var(--u)))); }
@@ -33972,17 +33973,22 @@ body {
     },
   });
   /** Portrait title: when one column of buttons would push the hint into the bottom margin (small phones, larger
-      text, the Missions button), the buttons go to two columns (.is-tight). Measured on the one-column layout each
-      time, in the same frame, so it never flickers between the two. */
+      text, the Missions button), the buttons go to two columns (.is-tight). Decided for the largest text size and its
+      label, so cycling Text size never moves the buttons from under the finger. Measured on the one-column layout in
+      the same frame, so it never flickers between the two. */
   function fitTitle(root) {
     root.classList.remove('is-tight');
     if (SL.render && SL.render.land) return;
-    const hint = root.querySelector('.sl-ui-title__hint');
-    if (!hint) return;
+    const hint = root.querySelector('.sl-ui-title__hint'), text = root.querySelector('.sl-ui-title__text');
+    if (!hint || !text) return;
+    const big = TEXT_SIZES[TEXT_SIZES.length - 1], label = text.textContent;
+    root.style.setProperty('--f', 'calc(var(--u) * ' + big[0] + ')');
+    text.textContent = 'Text size: ' + big[1];
     const box = root.getBoundingClientRect();
-    if (hint.getBoundingClientRect().bottom > box.bottom - parseFloat(getComputedStyle(root).paddingBottom) / 2) {
-      root.classList.add('is-tight');
-    }
+    const tight = hint.getBoundingClientRect().bottom > box.bottom - parseFloat(getComputedStyle(root).paddingBottom) / 2;
+    root.style.removeProperty('--f');
+    text.textContent = label;
+    if (tight) root.classList.add('is-tight');
   }
   /** Portrait title: the attract-scene jet flies in the gap between the tagline and the buttons rather than behind them,
       or above the title when larger text closes that gap. With room in neither, it waits off screen. */
