@@ -25,4 +25,6 @@ jobs:
       - name: Run campaign smoke tests
         env:
           CHROME: ${{ steps.chrome.outputs.chrome-path }}
+          # Ubuntu runners block the unprivileged user namespaces Chrome's sandbox needs, so Chrome exits at launch.
+          CHROME_ARGS: --no-sandbox
         run: node tools/smoke.mjs --no-shots --gpu swiftshader
