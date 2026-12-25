@@ -290,9 +290,14 @@ const CONTROLS = [
     await tap(W / 2, H * 0.6);
     // fast-forward to the black hole (fast-forward skips the memory itself), then let the real-time loop open it
     for (let t = 0; t < 120 && (await b.eval('SL.puffStory.state')) === 'aboard'; t += 0.5) await b.eval('SL.debug.sim(0.5)');
+    // The memory opens 0.6 game seconds after the hole swallows Puff, partly in slow motion, and the loop counts at
+    // most 1/30 s of game time per frame, so on a software renderer at a few frames a second it takes far longer in
+    // real time than on a GPU: allow 2 minutes, and report how much game time went by if it still doesn't open.
+    const t0 = await b.eval('SL.time.t');
     await b.eval('SL.debug.hold = false');
-    if (!(await waitFor('SL.ui.current === "puff" && SL.game.pauseReason === "story"', 20000))) {
-      return 'Puff\'s memory never opened (' + (await b.eval('JSON.stringify({ ps: SL.puffStory.state, ui: SL.ui.current, reason: SL.game.pauseReason })')) + ')';
+    if (!(await waitFor('SL.ui.current === "puff" && SL.game.pauseReason === "story"', 120000))) {
+      const gameS = ((await b.eval('SL.time.t')) - t0).toFixed(1);
+      return 'Puff\'s memory never opened in 120 s (' + gameS + ' s of game time; ' + (await b.eval('JSON.stringify({ ps: SL.puffStory.state, ui: SL.ui.current, reason: SL.game.pauseReason, game: SL.game.state })')) + ')';
     }
     await tap(W / 2, H * 0.6);
     await someFrames();

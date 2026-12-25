@@ -15,6 +15,21 @@
 .sl-ui-title .sl-title { font-size: calc(13 * var(--u)); }
 .sl-ui-title__tag { margin: 0; max-width: calc(70 * var(--u)); font-size: calc(3.9 * var(--f)); line-height: 1.35; color: var(--sl-text-dim); text-wrap: balance; }
 .sl-ui-title__btns { width: calc(62 * var(--u)); margin-top: auto; }
+/* menu buttons are never under 44 px tall, the touch-target minimum, however small the phone */
+.sl-ui-title__btns .sl-btn, .sl-ui-panel .sl-btn { min-height: max(44px, calc(11.5 * var(--u))); }
+.sl-ui-panel .sl-btn--small { min-height: max(44px, calc(8 * var(--u))); }
+/* except where a landscape phone is too short for the panel at 44 px (Mission failed, Missions, and Mission complete
+   with its one-time unlock note): those keep their scaled size rather than scroll further */
+.sl-land :is(.sl-ui-failed, .sl-ui-missions) .sl-ui-panel .sl-btn { min-height: calc(11.5 * var(--u)); }
+.sl-land .sl-ui-results .sl-ui-panel .sl-btn--small { min-height: calc(8 * var(--u)); }
+/* portrait, touch buttons up: the pause menu centres in the space above the touch stack (6u + BOMB 17u + SKILL 13u,
+   two 3u gaps, 2u, Pause and 2u clearance), so it never covers the Resume button */
+:root:not(.sl-land) .sl-touch:not([hidden]) ~ .sl-ui-pause { padding-bottom: calc(46 * var(--u) + max(44px, calc(10 * var(--u)))); }
+/* tight: a portrait box too short for one column of 44 px buttons and the hint (small phones, larger text, the
+   Missions button) gets two columns, as in landscape; 20_ui.js sets it only when one column would not fit */
+.sl-ui-title.is-tight .sl-ui-title__btns { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+.sl-ui-title.is-tight .sl-ui-title__btns .sl-btn { min-width: 0; padding-inline: calc(2.4 * var(--u)); }
+.sl-ui-title.is-tight .sl-ui-title__btns > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 .sl-ui-title__hint { margin: 0; font-size: calc(3 * var(--f)); color: var(--sl-text-faint); letter-spacing: 0.02em; }
 
 .sl-ui-panel {

@@ -116,8 +116,8 @@ Rules:
   which builds first) runs every mission with autopilot + god mode + fast-forward and checks errors,
   entity-count sanity, boss defeat, and mission completion, plus real touch, key and gamepad checks of the
   pause controls (6.12). Screenshots go to `shots/smoke/` (git-ignored;
-  `--no-shots` skips them). Pull requests run it in CI (`.github/workflows/smoke.yml`). Outside Windows set
-  `CHROME=/path/to/chrome`.
+  `--no-shots` skips them). Pull requests and pushes to `main` run it in CI (`.github/workflows/smoke.yml`).
+  Outside Windows set `CHROME=/path/to/chrome`.
 - The bar is zero console errors and zero exceptions in every test.
 
 ## 4. Coordinates, time, loop

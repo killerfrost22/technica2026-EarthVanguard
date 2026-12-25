@@ -168,33 +168,63 @@
     onShow(root) {
       // keep the idle jet in the gap above the buttons as the layout changes (text size, fonts, window size, turning
       // the phone); a frame later, once the renderer has resized
-      const place = () => requestAnimationFrame(() => placeTitleJet(root));
+      const place = () => requestAnimationFrame(() => {
+        if (!root.isConnected) return;
+        fitTitle(root);
+        placeTitleJet(root);
+      });
       place();
       const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null;
       if (ro) ro.observe(root.querySelector('.sl-ui-title__head'));
       window.addEventListener('resize', place);
+      // the screen slides in (sl-ui-in), so measure again where it comes to rest
+      root.addEventListener('animationend', place);
       const offOrient = SL.bus.on('orient', place);
       root.unplace = () => {
         if (ro) ro.disconnect();
         window.removeEventListener('resize', place);
+        root.removeEventListener('animationend', place);
         offOrient();
       };
     },
-    onHide(root) { if (root.unplace) root.unplace(); },
+    onHide(root) {
+      if (root.unplace) root.unplace();
+      // a jet parked off screen (placeTitleJet) comes back for the screens behind the title (Missions)
+      const m = SL.game && SL.game.menuScene;
+      if (m && m.y < 0) m.y = SL.H * 0.5;
+    },
   });
+  /** Portrait title: when one column of buttons would push the hint into the bottom margin (small phones, larger
+      text, the Missions button), the buttons go to two columns (.is-tight). Decided for the largest text size and its
+      label, so cycling Text size never moves the buttons from under the finger. Measured on the one-column layout in
+      the same frame, so it never flickers between the two. */
+  function fitTitle(root) {
+    root.classList.remove('is-tight');
+    if (SL.render && SL.render.land) return;
+    const hint = root.querySelector('.sl-ui-title__hint'), text = root.querySelector('.sl-ui-title__text');
+    if (!hint || !text) return;
+    const big = TEXT_SIZES[TEXT_SIZES.length - 1], label = text.textContent;
+    root.style.setProperty('--f', 'calc(var(--u) * ' + big[0] + ')');
+    text.textContent = 'Text size: ' + big[1];
+    const box = root.getBoundingClientRect();
+    const tight = hint.getBoundingClientRect().bottom > box.bottom - parseFloat(getComputedStyle(root).paddingBottom) / 2;
+    root.style.removeProperty('--f');
+    text.textContent = label;
+    if (tight) root.classList.add('is-tight');
+  }
   /** Portrait title: the attract-scene jet flies in the gap between the tagline and the buttons rather than behind them,
-      or above the title when larger text closes that gap. */
+      or above the title when larger text closes that gap. With room in neither, it waits off screen. */
   function placeTitleJet(root) {
     const m = SL.game && SL.game.menuScene, R = SL.render;
     if (!m || !m.player || !R || R.land || !R.toLogical) return;
     const head = root.querySelector('.sl-ui-title__head'), tag = root.querySelector('.sl-ui-title__tag');
     const btns = root.querySelector('.sl-ui-title__btns');
     if (!head || !tag || !btns) return;
-    const need = 100 * (R.cssH || SL.H) / SL.H; // the jet and its plume, in CSS px
+    const need = 120 * (R.cssH || SL.H) / SL.H; // the jet and its plume (100) plus its idle bob (±10), in CSS px
     const a = tag.getBoundingClientRect().bottom, b = btns.getBoundingClientRect().top;
     const top = R.top || 0, h0 = head.getBoundingClientRect().top;
     const y = b - a >= need ? (a + b) / 2 : h0 - top >= need ? (top + h0) / 2 : null;
-    m.y = y != null ? R.toLogical(0, y).y : SL.H * 0.5;
+    m.y = y != null ? R.toLogical(0, y).y : -SL.H;
   }
 
   // Mission select: every main mission in order, locked ones disabled until the one before is cleared.
